@@ -74,7 +74,8 @@
 
 html,
 body,
-#root {
+#root,
+#__next {
   height: 100%;
   width: 100%;
   margin: 0;
