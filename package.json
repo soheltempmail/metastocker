@@ -27,7 +27,8 @@
     "piexifjs": "^1.0.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.6"
+    "react-router-dom": "^7.18.6",
+    "next": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^9",
