@@ -1,0 +1,28 @@
+[package]
+name = "taggen-backend"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "_src/lib.rs"
+
+[[bin]]
+name = "main"
+path = "main.rs"
+
+[dependencies]
+axum = { version = "0.7", features = ["macros"] }
+tokio = { version = "1", features = ["full"] }
+vercel_runtime = { version = "2" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+http = "1"
+tower = { version = "0.4", features = ["util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "chrono", "uuid"] }
+jsonwebtoken = "9"
+bcrypt = "0.15"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }

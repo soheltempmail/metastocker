@@ -1,0 +1,49 @@
+import { Link } from "react-router-dom";
+import HomeHero from "./HomeHero";
+import HomeFeatures from "./HomeFeatures";
+import HomeProcess from "./HomeProcess";
+import HomeFooterCta from "./HomeFooterCta";
+import HomeJsonLd from "./HomeJsonLd";
+
+export default function HomeContent() {
+    return (
+        <div className="flex-1 flex flex-col bg-[#09110d] text-white relative selection:bg-emerald-400 selection:text-slate-950 min-h-full">
+            <HomeJsonLd />
+            {/* 1. First Light: Upper LEFT - Softly illuminates Hero from the top-left */}
+            <div className="absolute top-0 -left-20 sm:-left-10 w-[500px] sm:w-[650px] h-[480px] bg-gradient-to-br from-emerald-500/12 via-teal-500/06 to-transparent blur-[140px] rounded-full pointer-events-none" />
+
+            {/* 2. Second Light: Middle RIGHT - Generously spaced down at ~950px, illuminates Process from the right */}
+            <div className="absolute top-[900px] sm:top-[950px] -right-20 sm:-right-10 w-[500px] sm:w-[650px] h-[480px] bg-gradient-to-bl from-emerald-500/11 via-teal-500/06 to-transparent blur-[140px] rounded-full pointer-events-none" />
+
+            {/* 3. Third Light: Lower LEFT - Spaced down at ~1650px, illuminates Footer CTA & Footer from the left */}
+            <div className="absolute top-[1600px] sm:top-[1650px] -left-20 sm:-left-10 w-[500px] sm:w-[650px] h-[480px] bg-gradient-to-tr from-emerald-500/12 via-teal-500/06 to-transparent blur-[140px] rounded-full pointer-events-none" />
+
+            <HomeHero />
+            <HomeFeatures />
+            <HomeProcess />
+            <HomeFooterCta />
+
+            <footer className="pb-10 pt-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-4 border-t border-white/5 max-w-5xl mx-auto w-full px-4 relative z-10">
+                <div className="inline-flex items-center gap-2 text-emerald-400/80 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 text-[11px] font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Client-Side Engine Active</span>
+                </div>
+                <div className="flex items-center gap-4">
+                    <span>© {new Date().getFullYear()} Meta Stocker</span>
+                    <span className="text-slate-700">·</span>
+                    <Link to="/generator" className="hover:text-emerald-300 transition-colors">
+                        Generator
+                    </Link>
+                    <span className="text-slate-700">·</span>
+                    <Link to="/albums" className="hover:text-emerald-300 transition-colors">
+                        Albums
+                    </Link>
+                    <span className="text-slate-700">·</span>
+                    <Link to="/events" className="hover:text-emerald-300 transition-colors">
+                        Events
+                    </Link>
+                </div>
+            </footer>
+        </div>
+    );
+}

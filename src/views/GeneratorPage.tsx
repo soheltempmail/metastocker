@@ -1,0 +1,948 @@
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Input } from "@/components/ui/Input";
+import { ToastContainer } from "@/components/Toast";
+import { ColorFilterDropdown } from "@/components/generator/ColorFilterDropdown";
+import { EmptyState } from "@/components/generator/EmptyState";
+import { FileGrid, type ColorFilter, type GridSize, getMetadataStatus } from "@/components/generator/FileGrid";
+import { GridSizeDropdown } from "@/components/generator/GridSizeDropdown";
+import { MetadataPanel } from "@/components/generator/MetadataPanel";
+import { ControlPanel } from "@/components/generator/ControlPanel";
+import CSVExportMenu from "@/components/generator/CSVExportMenu";
+import ProcessingConfirmModal, { getProviderStats } from "@/components/generator/ProcessingConfirmModal";
+import ProcessingStatus from "@/components/generator/ProcessingStatus";
+import { useToast } from "@/lib/hooks/useToast";
+import {
+    createThumbnail,
+    createThumbnailDataUrl,
+    createPngThumbnailDataUrl,
+    createVectorThumbnail,
+    convertVectorToJpeg,
+    extractVideoFrame,
+    isVectorFile,
+    isGhostscriptLoaded,
+    loadGhostscript,
+} from "@/lib/media";
+import { readExifFromJpeg } from "@/lib/metadata/exif";
+import { albumRepository, fileRepository, opfs, settingsRepository } from "@/lib/storage";
+import type {
+    FileWithMetadata,
+    GenerationProgress,
+    GenerationState,
+    GeneratorSettings,
+    ProcessingResult,
+    ProviderSettings,
+} from "@/lib/types";
+import {
+    Copy,
+    Plus,
+    RotateCw,
+    Sparkles,
+    UploadCloud,
+    X,
+} from "lucide-react";
+
+import { buildKeyQueue } from "@/lib/generator/keyRotation";
+import { generateMetadataForFile, buildLocalMetadata } from "@/lib/generator/providerClient";
+
+const DEFAULT_SETTINGS: GeneratorSettings = {
+    useMetadataContext: false,
+    useMultiFrames: false,
+    use4FrameGrid: false,
+    singleWordKeywords: true,
+    titleLimit: 100,
+    descriptionLimit: 100,
+    keywordsLimit: 50,
+};
+
+
+
+export default function GeneratorPage() {
+    const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const urlAlbumName = searchParams.get("album");
+    const promptContext = searchParams.get("prompt");
+    const promptTitle = searchParams.get("promptTitle") || "Prompt from library";
+    const { toasts, addToast, removeToast } = useToast();
+    const [showPromptContext, setShowPromptContext] = useState(true);
+
+    const [albumName, setAlbumName] = useState("");
+    const [settings, setSettings] = useState<GeneratorSettings>(DEFAULT_SETTINGS);
+    const [files, setFiles] = useState<FileWithMetadata[]>([]);
+    const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+    const [gridSize, setGridSize] = useState<GridSize>("medium");
+    const [colorFilter, setColorFilter] = useState<ColorFilter>("all");
+    const [isDragging, setIsDragging] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+
+    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [generationState, setGenerationState] = useState<GenerationState>("idle");
+    const isGenerating = generationState === "running" || generationState === "paused";
+    const [generationProgress, setGenerationProgress] = useState<GenerationProgress>({
+        state: "idle",
+        current: 0,
+        total: 0,
+        canResume: false,
+    });
+    const [statusMessage, setStatusMessage] = useState<string>();
+    const [currentFileName, setCurrentFileName] = useState<string>();
+    const [activeProvider, setActiveProvider] = useState<string>();
+    const [etaSeconds, setEtaSeconds] = useState<number>();
+    const [succeededCount, setSucceededCount] = useState(0);
+    const [failedCount, setFailedCount] = useState(0);
+    const [providers, setProviders] = useState<ProviderSettings[]>([]);
+    const [singleGeneratingId, setSingleGeneratingId] = useState<string | null>(null);
+    const keyQueueIndexRef = useRef(0);
+
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const objectUrlsRef = useRef<Set<string>>(new Set());
+    const loadedAlbumRef = useRef<string | null>(null);
+    const loadRequestRef = useRef(0);
+    const filesRef = useRef<FileWithMetadata[]>([]);
+    const dragCounterRef = useRef(0);
+    const generationStateRef = useRef<GenerationState>("idle");
+    const stoppedRef = useRef(false);
+    const pauseResolverRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        filesRef.current = files;
+    }, [files]);
+
+    useEffect(() => {
+        setShowPromptContext(Boolean(promptContext));
+    }, [promptContext]);
+
+    useEffect(() => {
+        generationStateRef.current = generationState;
+    }, [generationState]);
+
+    useEffect(() => {
+        void settingsRepository
+            .getAllProviders()
+            .then(setProviders)
+            .catch(() => setProviders([]));
+    }, []);
+
+    const providerStats = useMemo(() => getProviderStats(providers), [providers]);
+
+    const trackObjectUrl = useCallback((url: string) => {
+        objectUrlsRef.current.add(url);
+        return url;
+    }, []);
+
+    const revokeObjectUrl = useCallback((url?: string) => {
+        if (!url?.startsWith("blob:")) return;
+        URL.revokeObjectURL(url);
+        objectUrlsRef.current.delete(url);
+    }, []);
+
+    // Revoke any object URLs when the page unmounts
+    useEffect(() => {
+        const urls = objectUrlsRef.current;
+        return () => {
+            urls.forEach((url) => URL.revokeObjectURL(url));
+            urls.clear();
+        };
+    }, []);
+
+    const loadAlbumData = useCallback(
+        async (name: string) => {
+            const albumNameToLoad = name.trim();
+            if (!albumNameToLoad) return;
+
+            const requestId = ++loadRequestRef.current;
+            const urlsToRelease = new Set(objectUrlsRef.current);
+
+            try {
+                const storedFiles = await fileRepository.getByAlbum(albumNameToLoad);
+                const loadedFiles: FileWithMetadata[] = await Promise.all(
+                    storedFiles.map(async (stored) => {
+                        const base: FileWithMetadata = {
+                            id: stored.id,
+                            file: stored.file,
+                            thumbnail: stored.thumbnail,
+                            fileName: stored.fileName,
+                            originalName: stored.originalName,
+                            preview: stored.preview?.startsWith("blob:") ? undefined : stored.preview,
+                            type: stored.type,
+                            title: stored.metadata?.title ?? "",
+                            description: stored.metadata?.description ?? "",
+                            keywords: stored.metadata?.keywords ?? "",
+                        };
+
+                        try {
+                            if (!base.preview) {
+                                let original = base.file;
+                                if (!original) {
+                                    const fromOpfs = await opfs.getOriginalByFileId(albumNameToLoad, stored.id);
+                                    original = fromOpfs?.blob;
+                                }
+
+                                if (base.thumbnail) {
+                                    base.preview = trackObjectUrl(URL.createObjectURL(base.thumbnail));
+                                } else if (original) {
+                                    if (base.type === "video") {
+                                        base.preview = trackObjectUrl(URL.createObjectURL(original));
+                                    } else if (isVectorFile(base.fileName)) {
+                                        base.preview = createVectorThumbnail(base.fileName);
+                                    } else {
+                                        try {
+                                            const thumbnail = await createThumbnail(original);
+                                            base.thumbnail = thumbnail;
+                                            base.preview = trackObjectUrl(URL.createObjectURL(thumbnail));
+                                        } catch {
+                                            base.preview = trackObjectUrl(URL.createObjectURL(original));
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (error) {
+                            console.error(`Could not render "${stored.fileName}":`, error);
+                        }
+
+                        return base;
+                    })
+                );
+
+                if (requestId !== loadRequestRef.current) {
+                    loadedFiles.forEach((file) => revokeObjectUrl(file.preview));
+                    return;
+                }
+
+                const album = await albumRepository.get(albumNameToLoad);
+                if (album?.settings) {
+                    setSettings({ ...DEFAULT_SETTINGS, ...album.settings });
+                }
+
+                urlsToRelease.forEach((url) => {
+                    URL.revokeObjectURL(url);
+                    objectUrlsRef.current.delete(url);
+                });
+
+                setFiles(loadedFiles);
+                setSelectedFileId(loadedFiles[0]?.id ?? null);
+            } catch (error) {
+                console.error(`Failed to load album "${albumNameToLoad}":`, error);
+                addToast("Failed to load album files", "error");
+            }
+        },
+        [addToast, revokeObjectUrl, trackObjectUrl]
+    );
+
+    // Pick up ?album=<name> or create a fresh, non-colliding album name
+    useEffect(() => {
+        let cancelled = false;
+
+        const initialize = async () => {
+            if (urlAlbumName) {
+                if (!cancelled) {
+                    loadedAlbumRef.current = urlAlbumName;
+                    setAlbumName(urlAlbumName);
+                }
+                await loadAlbumData(urlAlbumName);
+                return;
+            }
+
+            try {
+                const defaults = await settingsRepository.getGeneratorDefaults();
+                if (!cancelled && defaults) {
+                    setSettings({ ...DEFAULT_SETTINGS, ...defaults });
+                }
+            } catch {
+                // Local defaults are fine
+            }
+
+            const albums = await albumRepository.getAll().catch(() => []);
+            const existingNames = new Set(albums.map((album) => album.name));
+            let counter = 1;
+            let newName = `Untitled ${String(counter).padStart(2, "0")}`;
+            while (existingNames.has(newName)) {
+                counter += 1;
+                newName = `Untitled ${String(counter).padStart(2, "0")}`;
+            }
+
+            if (!cancelled) {
+                loadedAlbumRef.current = newName;
+                setAlbumName(newName);
+                await loadAlbumData(newName);
+            }
+        };
+
+        void initialize();
+        return () => {
+            cancelled = true;
+        };
+    }, [urlAlbumName, loadAlbumData]);
+
+    // Switching album name in the control panel
+    useEffect(() => {
+        const nextName = albumName.trim();
+        if (!nextName || loadedAlbumRef.current === nextName) return;
+        loadedAlbumRef.current = nextName;
+        void loadAlbumData(nextName);
+    }, [albumName, loadAlbumData]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            void settingsRepository.saveGeneratorDefaults(settings).catch(() => {});
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [settings]);
+
+    const syncAlbumCounts = useCallback(async (name: string) => {
+        const trimmed = name.trim();
+        if (!trimmed) return;
+        try {
+            const rows = await fileRepository.getByAlbum(trimmed);
+            const album = await albumRepository.get(trimmed);
+            if (!album) return;
+            const completedCount = Math.min(album.completedCount ?? 0, rows.length);
+            if (rows.length !== album.fileCount || completedCount !== album.completedCount) {
+                await albumRepository.update(trimmed, { fileCount: rows.length, completedCount });
+            }
+        } catch (error) {
+            console.error(`Could not sync counts for album "${trimmed}":`, error);
+        }
+    }, []);
+
+    /** Store originals in OPFS and metadata/thumbnails in IndexedDB. */
+    const processFiles = useCallback(
+        async (incoming: File[]) => {
+            const targetAlbum = albumName.trim();
+            if (!targetAlbum) {
+                addToast("Enter an album name first", "warning");
+                return;
+            }
+            if (incoming.length === 0) return;
+
+            setIsSaving(true);
+            const added: FileWithMetadata[] = [];
+
+            for (const file of incoming) {
+                const id = crypto.randomUUID();
+                const isVideo = file.type.startsWith("video/");
+                const isSvg = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
+                const isVector = isVectorFile(file.name) && !isSvg;
+                const isPng = file.type === "image/png" || file.name.toLowerCase().endsWith(".png");
+
+                let thumbnail: Blob | undefined;
+                let preview: string | undefined;
+                let title = "";
+                let description = "";
+                let keywords = "";
+
+                // EXIF Metadata extraction for JPEG/JPG
+                if (!isVideo && !isVector && !isSvg && (file.type.includes("jpeg") || file.name.toLowerCase().endsWith(".jpg") || file.name.toLowerCase().endsWith(".jpeg"))) {
+                    try {
+                        const buffer = await file.arrayBuffer();
+                        const exif = readExifFromJpeg(buffer);
+                        title = exif.title || "";
+                        description = exif.description || "";
+                        keywords = exif.keywords || "";
+                    } catch {
+                        // EXIF extraction is best effort
+                    }
+                }
+
+                try {
+                    if (isVideo) {
+                        thumbnail = await extractVideoFrame(file, 300);
+                        preview = trackObjectUrl(URL.createObjectURL(thumbnail));
+                    } else if (isVector) {
+                        try {
+                            if (!isGhostscriptLoaded()) {
+                                await loadGhostscript();
+                            }
+                            const converted = await convertVectorToJpeg(file);
+                            if (converted) {
+                                thumbnail = converted;
+                                preview = await createThumbnailDataUrl(converted, 300);
+                            } else {
+                                preview = createVectorThumbnail(file.name);
+                            }
+                        } catch {
+                            preview = createVectorThumbnail(file.name);
+                        }
+                    } else if (isSvg) {
+                        preview = trackObjectUrl(URL.createObjectURL(file));
+                    } else if (isPng) {
+                        thumbnail = await createThumbnail(file, 300);
+                        preview = await createPngThumbnailDataUrl(file);
+                    } else {
+                        thumbnail = await createThumbnail(file, 300);
+                        preview = await createThumbnailDataUrl(thumbnail, 300);
+                    }
+                } catch (error) {
+                    console.error(`Could not create thumbnail for "${file.name}":`, error);
+                    preview = isSvg || isVideo ? trackObjectUrl(URL.createObjectURL(file)) : undefined;
+                }
+
+                const item: FileWithMetadata = {
+                    id,
+                    file,
+                    thumbnail,
+                    fileName: file.name,
+                    preview,
+                    type: isVideo ? "video" : "image",
+                    title,
+                    description,
+                    keywords,
+                };
+                added.push(item);
+
+                // Save to OPFS
+                try {
+                    await opfs.saveOriginal(targetAlbum, id, file.name, file);
+                } catch (error) {
+                    console.error(`Could not store original for "${file.name}" in OPFS:`, error);
+                }
+
+                // Save record to IndexedDB
+                try {
+                    await fileRepository.save({
+                        id,
+                        albumName: targetAlbum,
+                        fileName: file.name,
+                        file,
+                        thumbnail,
+                        preview: preview?.startsWith("blob:") ? undefined : preview,
+                        metadata: { id, title, description, keywords },
+                        type: item.type,
+                    });
+                } catch (error) {
+                    console.error(`Could not save metadata for "${file.name}":`, error);
+                    addToast(`Failed to save ${file.name}`, "error");
+                }
+            }
+
+            if (added.length > 0) {
+                setFiles((prev) => [...prev, ...added]);
+                setSelectedFileId((prev) => prev ?? added[0].id);
+
+                try {
+                    const existing = await albumRepository.get(targetAlbum);
+                    const now = Date.now();
+                    await albumRepository.save({
+                        name: targetAlbum,
+                        created: existing?.created ?? now,
+                        updated: now,
+                        settings,
+                        fileCount: (existing?.fileCount ?? 0) + added.length,
+                        completedCount: existing?.completedCount ?? 0,
+                        sourceFolder: existing?.sourceFolder,
+                        csvData: existing?.csvData,
+                    });
+                } catch (error) {
+                    console.error(`Could not update album "${targetAlbum}":`, error);
+                }
+
+                addToast(`Added ${added.length} ${added.length === 1 ? "file" : "files"}`, "success");
+            }
+
+            setIsSaving(false);
+        },
+        [addToast, albumName, settings, trackObjectUrl]
+    );
+
+    const handleFileUpload = useCallback(
+        (event: React.ChangeEvent<HTMLInputElement>) => {
+            const uploaded = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            void processFiles(uploaded);
+        },
+        [processFiles]
+    );
+
+    const handleDragOver = useCallback((event: React.DragEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = "copy";
+    }, []);
+
+    const handleDragEnter = useCallback((event: React.DragEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        dragCounterRef.current += 1;
+        setIsDragging(true);
+    }, []);
+
+    const handleDragLeave = useCallback((event: React.DragEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+        if (dragCounterRef.current === 0) {
+            setIsDragging(false);
+        }
+    }, []);
+
+    const handleDrop = useCallback(
+        (event: React.DragEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+            dragCounterRef.current = 0;
+            setIsDragging(false);
+            const droppedFiles = Array.from(event.dataTransfer.files);
+            if (droppedFiles.length > 0) {
+                void processFiles(droppedFiles);
+            }
+        },
+        [processFiles]
+    );
+
+    const handleDeleteFile = useCallback(
+        async (id: string) => {
+            const removed = filesRef.current.find((file) => file.id === id);
+            revokeObjectUrl(removed?.preview);
+
+            try {
+                await fileRepository.delete(id);
+                await opfs.deleteOriginal(albumName, id).catch(() => {});
+                setFiles((prev) => {
+                    const updated = prev.filter((file) => file.id !== id);
+                    setSelectedFileId((current) => (current === id ? (updated[0]?.id ?? null) : current));
+                    return updated;
+                });
+                await syncAlbumCounts(albumName);
+                addToast("File removed", "info");
+            } catch (error) {
+                console.error(`Could not delete file "${id}":`, error);
+                addToast("Failed to remove file", "error");
+            }
+        },
+        [addToast, albumName, revokeObjectUrl, syncAlbumCounts]
+    );
+
+    const handleMetadataChange = useCallback(
+        (id: string, field: "title" | "description" | "keywords", value: string) => {
+            setFiles((prev) =>
+                prev.map((file) => {
+                    if (file.id !== id) return file;
+                    const updated = { ...file, [field]: value };
+                    void fileRepository
+                        .update(id, {
+                            metadata: {
+                                id,
+                                title: updated.title,
+                                description: updated.description,
+                                keywords: updated.keywords,
+                            },
+                        })
+                        .catch(() => addToast("Failed to save metadata", "error"));
+                    return updated;
+                })
+            );
+        },
+        [addToast]
+    );
+
+    const waitWhilePaused = useCallback(() => {
+        if (generationStateRef.current !== "paused") return Promise.resolve();
+        return new Promise<void>((resolve) => {
+            pauseResolverRef.current = resolve;
+        });
+    }, []);
+
+    const handlePauseGeneration = useCallback(() => {
+        if (generationStateRef.current !== "running") return;
+        generationStateRef.current = "paused";
+        setGenerationState("paused");
+        setGenerationProgress((prev) => ({ ...prev, state: "paused" }));
+        setStatusMessage("Generation paused");
+    }, []);
+
+    const handleResumeGeneration = useCallback(() => {
+        if (generationStateRef.current !== "paused") return;
+        generationStateRef.current = "running";
+        setGenerationState("running");
+        setGenerationProgress((prev) => ({ ...prev, state: "running" }));
+        setStatusMessage("Generating metadata…");
+        pauseResolverRef.current?.();
+        pauseResolverRef.current = null;
+    }, []);
+
+    const handleStopGeneration = useCallback(() => {
+        stoppedRef.current = true;
+        pauseResolverRef.current?.();
+        pauseResolverRef.current = null;
+        setStatusMessage("Stopping…");
+    }, []);
+
+    const handleDismissStatus = useCallback(() => {
+        generationStateRef.current = "idle";
+        setGenerationState("idle");
+        setGenerationProgress({ state: "idle", current: 0, total: 0, canResume: false });
+        setStatusMessage(undefined);
+        setCurrentFileName(undefined);
+        setActiveProvider(undefined);
+        setEtaSeconds(undefined);
+        setSucceededCount(0);
+        setFailedCount(0);
+    }, []);
+
+    const handleGenerateSingleFile = useCallback(
+        async (fileId: string) => {
+            const target = files.find((f) => f.id === fileId);
+            if (!target || isGenerating || singleGeneratingId) return;
+
+            setSingleGeneratingId(fileId);
+            const keyQueue = buildKeyQueue(providers);
+
+            try {
+                const { result, providerUsed, nextIndex } = await generateMetadataForFile({
+                    file: target,
+                    albumName,
+                    providers,
+                    settings,
+                    promptContext,
+                    keyQueue,
+                    startIndex: keyQueueIndexRef.current,
+                    onKeyChange: (activeKey) => {
+                        setActiveProvider(`${activeKey.provider} (Key #${activeKey.keyIndex})`);
+                    },
+                });
+                keyQueueIndexRef.current = nextIndex;
+                handleMetadataChange(target.id, "title", result.title);
+                handleMetadataChange(target.id, "description", result.description);
+                handleMetadataChange(target.id, "keywords", result.keywords);
+                addToast(`Generated metadata using ${providerUsed}`, "success");
+            } catch (err: any) {
+                addToast(err?.message || "Failed to generate metadata", "error");
+            } finally {
+                setSingleGeneratingId(null);
+                setActiveProvider(undefined);
+            }
+        },
+        [
+            albumName,
+            files,
+            handleMetadataChange,
+            isGenerating,
+            promptContext,
+            providers,
+            settings,
+            singleGeneratingId,
+            addToast,
+        ]
+    );
+
+    const runGeneration = useCallback(
+        async (targets: FileWithMetadata[]) => {
+            if (targets.length === 0) return;
+
+            stoppedRef.current = false;
+            generationStateRef.current = "running";
+            const keyQueue = buildKeyQueue(providers);
+            const totalKeys = providerStats.totalKeys;
+            const delayMs =
+                totalKeys === 0 ? 250 : totalKeys <= 2 ? 6_000 : totalKeys <= 4 ? 3_000 : 1_500;
+
+            setGenerationState("running");
+            setGenerationProgress({
+                state: "running",
+                current: 0,
+                total: targets.length,
+                canResume: true,
+            });
+            setStatusMessage("Generating metadata…");
+            setSucceededCount(0);
+            setFailedCount(0);
+            setCurrentFileName(undefined);
+            setActiveProvider(undefined);
+
+            let completed = 0;
+            let successes = 0;
+            let failures = 0;
+
+            for (const file of targets) {
+                if (stoppedRef.current) break;
+                await waitWhilePaused();
+                if (stoppedRef.current) break;
+
+                setCurrentFileName(file.originalName || file.fileName);
+                setEtaSeconds(Math.ceil(((targets.length - completed) * delayMs) / 1000));
+
+                try {
+                    const { result: metadata, providerUsed, nextIndex } = await generateMetadataForFile({
+                        file,
+                        albumName,
+                        providers,
+                        settings,
+                        promptContext,
+                        keyQueue,
+                        startIndex: keyQueueIndexRef.current,
+                        onKeyChange: (activeKey) => {
+                            setActiveProvider(`${activeKey.provider} (Key #${activeKey.keyIndex})`);
+                        },
+                    });
+                    keyQueueIndexRef.current = nextIndex;
+                    setActiveProvider(providerUsed);
+
+                    handleMetadataChange(file.id, "title", metadata.title);
+                    handleMetadataChange(file.id, "description", metadata.description);
+                    handleMetadataChange(file.id, "keywords", metadata.keywords);
+                    successes += 1;
+                } catch {
+                    failures += 1;
+                }
+
+                completed += 1;
+                setSucceededCount(successes);
+                setFailedCount(failures);
+                setGenerationProgress({
+                    state: generationStateRef.current,
+                    current: completed,
+                    total: targets.length,
+                    canResume: true,
+                });
+
+                if (completed < targets.length && delayMs > 0) {
+                    await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+                }
+            }
+
+            const wasStopped = stoppedRef.current;
+            const finalState: GenerationState = wasStopped ? "stopped" : "completed";
+            generationStateRef.current = finalState;
+            setGenerationState(finalState);
+            setGenerationProgress({
+                state: finalState,
+                current: completed,
+                total: targets.length,
+                canResume: false,
+            });
+            setStatusMessage(wasStopped ? "Generation stopped" : "Generation complete");
+            setCurrentFileName(undefined);
+            setActiveProvider(undefined);
+            setEtaSeconds(0);
+            addToast(
+                wasStopped
+                    ? `Generation stopped after ${completed} files`
+                    : `Generated metadata for ${completed} files`,
+                wasStopped ? "warning" : "success"
+            );
+        },
+        [
+            addToast,
+            albumName,
+            handleMetadataChange,
+            promptContext,
+            providerStats,
+            providers,
+            settings,
+            waitWhilePaused,
+        ]
+    );
+
+    const selectedFile = useMemo(
+        () => files.find((file) => file.id === selectedFileId) ?? null,
+        [files, selectedFileId]
+    );
+
+    const filterCounts = useMemo(
+        () => ({
+            all: files.length,
+            complete: files.filter((file) => getMetadataStatus(file.title, file.description, file.keywords, settings) === "complete").length,
+            partial: files.filter((file) => getMetadataStatus(file.title, file.description, file.keywords, settings) === "partial").length,
+            empty: files.filter((file) => getMetadataStatus(file.title, file.description, file.keywords, settings) === "empty").length,
+        }),
+        [files, settings]
+    );
+
+    const visibleFiles = useMemo(() => {
+        return files.filter((file) => {
+            if (colorFilter === "all") return true;
+            return getMetadataStatus(file.title, file.description, file.keywords, settings) === colorFilter;
+        });
+    }, [colorFilter, files, settings]);
+
+    const gridSizeControl = (
+        <GridSizeDropdown value={gridSize} onChange={setGridSize} dropdownPosition="bottom" />
+    );
+
+    const gridFilterControls = (
+        <div className="flex items-center gap-2">
+            <ColorFilterDropdown
+                value={colorFilter}
+                onChange={setColorFilter}
+                counts={filterCounts}
+                dropdownPosition="bottom"
+            />
+        </div>
+    );
+
+    return (
+        <div
+            className="flex min-h-0 flex-1 flex-col relative h-full"
+            onDragOver={handleDragOver}
+            onDragEnter={handleDragEnter}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+        >
+            <ToastContainer toasts={toasts} onRemove={removeToast} />
+
+            {/* Global Drag Overlay */}
+            {isDragging && (
+                <div className="absolute inset-0 z-50 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-500/10 backdrop-blur-sm pointer-events-none transition-all">
+                    <div className="rounded-2xl bg-gray-900 p-6 shadow-2xl text-center border border-emerald-500/20">
+                        <UploadCloud className="mx-auto h-12 w-12 text-emerald-400 animate-bounce" />
+                        <h3 className="mt-2 text-base font-bold text-white">Drop images or videos here</h3>
+                        <p className="mt-1 text-xs text-gray-400">
+                            Files will be added directly to <span className="font-semibold text-emerald-400">{albumName || "current album"}</span>
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            <div className="flex min-h-0 flex-1 gap-2 h-full">
+                <ControlPanel
+                    albumName={albumName}
+                    settings={settings}
+                    onAlbumNameChange={setAlbumName}
+                    onSettingsChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
+                    onOpenApiKeys={() => navigate("/generator/api")}
+                    apiKeyCount={providerStats.totalKeys}
+                    className="hidden md:block"
+                    style={{ width: 260 }}
+                />
+
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                    {promptContext && showPromptContext && (
+                        <div className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
+                            <Sparkles size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                            <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold text-emerald-300">{promptTitle}</p>
+                                <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-slate-300">
+                                    {promptContext}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    void navigator.clipboard
+                                        .writeText(promptContext)
+                                        .then(() => addToast("Prompt copied", "success"))
+                                        .catch(() => addToast("Could not copy prompt", "error"));
+                                }}
+                                className="rounded-lg border border-white/10 p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                                title="Copy prompt"
+                            >
+                                <Copy size={14} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setShowPromptContext(false)}
+                                className="rounded-lg border border-white/10 p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                                title="Dismiss prompt context"
+                            >
+                                <X size={14} />
+                            </button>
+                        </div>
+                    )}
+
+                    <div className="flex min-h-0 flex-1 gap-2">
+                        <div className="flex min-w-0 flex-[4] flex-col gap-2">
+                            <ProcessingStatus
+                                progress={generationProgress}
+                                statusMessage={statusMessage}
+                                currentFileName={currentFileName}
+                                provider={activeProvider}
+                                etaSeconds={etaSeconds}
+                                succeeded={succeededCount}
+                                failed={failedCount}
+                                onPause={handlePauseGeneration}
+                                onResume={handleResumeGeneration}
+                                onStop={handleStopGeneration}
+                                onDismiss={handleDismissStatus}
+                            />
+                            {files.length === 0 ? (
+                                <div className="relative flex min-h-0 flex-1 flex-col">
+                                    {/* Floating toolbar so the controls stay reachable with no files */}
+                                    <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex items-start justify-between gap-2">
+                                        <div className="pointer-events-auto">{gridSizeControl}</div>
+                                        <div className="pointer-events-auto">{gridFilterControls}</div>
+                                    </div>
+                                    <EmptyState
+                                        albumName={albumName}
+                                        isDragging={isDragging}
+                                        isUnauthenticated={false}
+                                        onDragOver={handleDragOver}
+                                        onDragEnter={handleDragEnter}
+                                        onDragLeave={handleDragLeave}
+                                        onDrop={handleDrop}
+                                        onFileUpload={handleFileUpload}
+                                        onLoginRequired={() => {}}
+                                    />
+                                </div>
+                            ) : (
+                                <FileGrid
+                                    files={visibleFiles}
+                                    selectedFileId={selectedFileId}
+                                    onSelectFile={setSelectedFileId}
+                                    onDeleteFile={(id) => void handleDeleteFile(id)}
+                                    onGenerateFile={handleGenerateSingleFile}
+                                    generatingFileId={singleGeneratingId}
+                                    processingFileId={isGenerating ? (files.find((f) => f.fileName === currentFileName || f.originalName === currentFileName)?.id ?? null) : null}
+                                    showGenerateButton={!isGenerating}
+                                    gridSize={gridSize}
+                                    settings={settings}
+                                    topLeftControls={gridSizeControl}
+                                    topRightControls={gridFilterControls}
+                                />
+                            )}
+                        </div>
+
+                        {/* Right Panel: Metadata Inspector (Always visible on desktop, responsive on smaller screens) */}
+                        <div className={`${files.length > 0 ? "w-full lg:w-[340px] xl:w-[360px]" : "hidden lg:block w-[320px] xl:w-[350px]"} shrink-0 flex flex-col h-full`}>
+                            <MetadataPanel
+                                selectedFile={selectedFile}
+                                fileCount={files.length}
+                                onMetadataChange={handleMetadataChange}
+                                settings={settings}
+                                className="w-full h-full"
+                                floatingActions={
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsConfirmOpen(true)}
+                                            className="flex-1 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-3 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/25 border border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-60 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-1.5"
+                                        >
+                                            <Sparkles className="w-3.5 h-3.5" />
+                                            <span>Generate All</span>
+                                        </button>
+                                        <CSVExportMenu
+                                            albumName={albumName}
+                                            files={files}
+                                            settings={settings}
+                                            onToast={addToast}
+                                        />
+                                    </div>
+                                }
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    hidden
+                    accept="image/*,video/*,.eps,.ai,.svg,application/postscript,application/illustrator"
+                    onChange={handleFileUpload}
+                />
+            </div>
+
+            <ProcessingConfirmModal
+                isOpen={isConfirmOpen}
+                fileCount={files.length}
+                files={files}
+                providerStats={providerStats}
+                onClose={() => setIsConfirmOpen(false)}
+                onConfirm={() => void runGeneration([...files])}
+            />
+
+        </div>
+    );
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "tier": "free",
+    "maxRequests": 100,
+    "maxImagesPerAlbum": 50,
+    "maxAlbums": 3,
+    "updatedAt": "2026-09-21T16:16:34.150Z"
+  },
+  {
+    "tier": "pro",
+    "maxRequests": 200,
+    "maxImagesPerAlbum": 500,
+    "maxAlbums": 10,
+    "updatedAt": "2026-09-21T16:16:46.316Z"
+  }
+]

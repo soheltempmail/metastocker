@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-11-19T15:27:44.445Z",
+  "records": {
+    "users": 16,
+    "accounts": 9,
+    "sessions": 0,
+    "payments": 0,
+    "admins": 1,
+    "tierLimits": 2,
+    "apiKeys": 60,
+    "providerSettings": 30,
+    "rateLimits": 0
+  }
+}

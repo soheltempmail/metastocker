@@ -1,0 +1,242 @@
+[
+  {
+    "id": "cmv6uxdh00000jv0672epts2d",
+    "userId": "cmuoeo4a80000js04q299fqhq",
+    "provider": "Gemini",
+    "enabled": true,
+    "defaultModel": "gemini-2.0-flash",
+    "updatedAt": "2026-10-13T15:50:04.957Z"
+  },
+  {
+    "id": "cmv6uxdh00001jv06lp33admp",
+    "userId": "cmuoeo4a80000js04q299fqhq",
+    "provider": "OpenAI",
+    "enabled": false,
+    "defaultModel": "gpt-4o-mini",
+    "updatedAt": "2026-10-13T15:50:04.957Z"
+  },
+  {
+    "id": "cmv6uxdh00002jv06b3bzcohq",
+    "userId": "cmuoeo4a80000js04q299fqhq",
+    "provider": "OpenRouter",
+    "enabled": false,
+    "defaultModel": "openrouter/free",
+    "updatedAt": "2026-10-13T15:50:04.957Z"
+  },
+  {
+    "id": "cmv6uxdh00003jv06dlbume5e",
+    "userId": "cmuoeo4a80000js04q299fqhq",
+    "provider": "Mistral AI",
+    "enabled": false,
+    "defaultModel": "pixtral-12b-2409",
+    "updatedAt": "2026-10-13T15:50:04.957Z"
+  },
+  {
+    "id": "cmv6uxdh00004jv06bgg98yg5",
+    "userId": "cmuoeo4a80000js04q299fqhq",
+    "provider": "Groq Cloud",
+    "enabled": false,
+    "defaultModel": "llama-3.2-11b-vision-preview",
+    "updatedAt": "2026-10-13T15:50:04.957Z"
+  },
+  {
+    "id": "cmust50ns003wjv04kdwsx24u",
+    "userId": "cmuejrz6y0000jq04w9gzqkfp",
+    "provider": "Gemini",
+    "enabled": true,
+    "defaultModel": "gemini-2.0-flash",
+    "updatedAt": "2026-10-03T19:51:15.899Z"
+  },
+  {
+    "id": "cmust50ns003xjv04pw5e0fmd",
+    "userId": "cmuejrz6y0000jq04w9gzqkfp",
+    "provider": "OpenAI",
+    "enabled": true,
+    "defaultModel": "gpt-4o-mini",
+    "updatedAt": "2026-10-03T19:51:15.899Z"
+  },
+  {
+    "id": "cmust50ns003yjv04rirhu0te",
+    "userId": "cmuejrz6y0000jq04w9gzqkfp",
+    "provider": "OpenRouter",
+    "enabled": true,
+    "defaultModel": "openrouter/free",
+    "updatedAt": "2026-10-03T19:51:15.899Z"
+  },
+  {
+    "id": "cmust50ns003zjv04cfohu2im",
+    "userId": "cmuejrz6y0000jq04w9gzqkfp",
+    "provider": "Mistral AI",
+    "enabled": true,
+    "defaultModel": "pixtral-12b-2409",
+    "updatedAt": "2026-10-03T19:51:15.899Z"
+  },
+  {
+    "id": "cmust50ns0040jv048jz2296m",
+    "userId": "cmuejrz6y0000jq04w9gzqkfp",
+    "provider": "Groq Cloud",
+    "enabled": true,
+    "defaultModel": "llama-3.2-11b-vision-preview",
+    "updatedAt": "2026-10-03T19:51:15.899Z"
+  },
+  {
+    "id": "cmvdu01ac0000l2074yslcqyn",
+    "userId": "cmtivghrg0000l0047qvz4m6o",
+    "provider": "Gemini",
+    "enabled": true,
+    "defaultModel": "gemini-2.5-flash",
+    "updatedAt": "2026-10-18T12:58:32.752Z"
+  },
+  {
+    "id": "cmvdu01ac0001l2074wjodj53",
+    "userId": "cmtivghrg0000l0047qvz4m6o",
+    "provider": "OpenAI",
+    "enabled": false,
+    "defaultModel": "gpt-4o-mini",
+    "updatedAt": "2026-10-18T12:58:32.752Z"
+  },
+  {
+    "id": "cmvdu01ac0002l20714alfyb9",
+    "userId": "cmtivghrg0000l0047qvz4m6o",
+    "provider": "OpenRouter",
+    "enabled": false,
+    "defaultModel": "openrouter/free",
+    "updatedAt": "2026-10-18T12:58:32.752Z"
+  },
+  {
+    "id": "cmvdu01ac0003l207dkwwjoe2",
+    "userId": "cmtivghrg0000l0047qvz4m6o",
+    "provider": "Mistral AI",
+    "enabled": false,
+    "defaultModel": "pixtral-12b-2409",
+    "updatedAt": "2026-10-18T12:58:32.752Z"
+  },
+  {
+    "id": "cmvdu01ac0004l207qo84zktg",
+    "userId": "cmtivghrg0000l0047qvz4m6o",
+    "provider": "Groq Cloud",
+    "enabled": false,
+    "defaultModel": "llama-3.2-11b-vision-preview",
+    "updatedAt": "2026-10-18T12:58:32.752Z"
+  },
+  {
+    "id": "cmvdyv1je0000wo8k0tacvx4w",
+    "userId": "cmtfzuwyi0000wo98r2ywvw4s",
+    "provider": "Gemini",
+    "enabled": true,
+    "defaultModel": "gemini-2.5-flash",
+    "updatedAt": "2026-10-18T15:14:37.778Z"
+  },
+  {
+    "id": "cmvdyv1jf0001wo8kb4vk8nhk",
+    "userId": "cmtfzuwyi0000wo98r2ywvw4s",
+    "provider": "OpenAI",
+    "enabled": false,
+    "defaultModel": "gpt-4o-mini",
+    "updatedAt": "2026-10-18T15:14:37.778Z"
+  },
+  {
+    "id": "cmvdyv1jf0002wo8k9mbhvcm5",
+    "userId": "cmtfzuwyi0000wo98r2ywvw4s",
+    "provider": "OpenRouter",
+    "enabled": false,
+    "defaultModel": "openrouter/free",
+    "updatedAt": "2026-10-18T15:14:37.778Z"
+  },
+  {
+    "id": "cmvdyv1jf0003wo8kj0w0rydv",
+    "userId": "cmtfzuwyi0000wo98r2ywvw4s",
+    "provider": "Mistral AI",
+    "enabled": false,
+    "defaultModel": "pixtral-12b-2409",
+    "updatedAt": "2026-10-18T15:14:37.778Z"
+  },
+  {
+    "id": "cmvdyv1jf0004wo8k4dldfv18",
+    "userId": "cmtfzuwyi0000wo98r2ywvw4s",
+    "provider": "Groq Cloud",
+    "enabled": false,
+    "defaultModel": "llama-3.2-11b-vision-preview",
+    "updatedAt": "2026-10-18T15:14:37.778Z"
+  },
+  {
+    "id": "cmw0iornb0000l808elwow62t",
+    "userId": "cmu2kx1ge0000jn04eedeyjac",
+    "provider": "Gemini",
+    "enabled": true,
+    "defaultModel": "gemini-3.1-flash-preview",
+    "updatedAt": "2026-11-03T10:00:33.319Z"
+  },
+  {
+    "id": "cmw0iornb0001l808ktaxbtqw",
+    "userId": "cmu2kx1ge0000jn04eedeyjac",
+    "provider": "OpenAI",
+    "enabled": false,
+    "defaultModel": "gpt-4o-mini",
+    "updatedAt": "2026-11-03T10:00:33.319Z"
+  },
+  {
+    "id": "cmw0iornb0002l808977ly5f9",
+    "userId": "cmu2kx1ge0000jn04eedeyjac",
+    "provider": "OpenRouter",
+    "enabled": false,
+    "defaultModel": "openrouter/free",
+    "updatedAt": "2026-11-03T10:00:33.319Z"
+  },
+  {
+    "id": "cmw0iornb0003l808oijm2rda",
+    "userId": "cmu2kx1ge0000jn04eedeyjac",
+    "provider": "Mistral AI",
+    "enabled": false,
+    "defaultModel": "pixtral-12b-2409",
+    "updatedAt": "2026-11-03T10:00:33.319Z"
+  },
+  {
+    "id": "cmw0iornb0004l80848hhow3u",
+    "userId": "cmu2kx1ge0000jn04eedeyjac",
+    "provider": "Groq Cloud",
+    "enabled": false,
+    "defaultModel": "llama-3.2-11b-vision-preview",
+    "updatedAt": "2026-11-03T10:00:33.319Z"
+  },
+  {
+    "id": "cmw1y89c50000l5082nr5yw7k",
+    "userId": "cmtfvq4vx0000wo44i79y9n5d",
+    "provider": "Gemini",
+    "enabled": true,
+    "defaultModel": "auto",
+    "updatedAt": "2026-11-04T10:03:23.128Z"
+  },
+  {
+    "id": "cmw1y89c50001l5081med8rbl",
+    "userId": "cmtfvq4vx0000wo44i79y9n5d",
+    "provider": "OpenAI",
+    "enabled": false,
+    "defaultModel": "gpt-4o-mini",
+    "updatedAt": "2026-11-04T10:03:23.128Z"
+  },
+  {
+    "id": "cmw1y89c50002l508div3s2hp",
+    "userId": "cmtfvq4vx0000wo44i79y9n5d",
+    "provider": "OpenRouter",
+    "enabled": false,
+    "defaultModel": "openrouter/free",
+    "updatedAt": "2026-11-04T10:03:23.128Z"
+  },
+  {
+    "id": "cmw1y89c50003l508n16i97jc",
+    "userId": "cmtfvq4vx0000wo44i79y9n5d",
+    "provider": "Mistral AI",
+    "enabled": false,
+    "defaultModel": "pixtral-12b-2409",
+    "updatedAt": "2026-11-04T10:03:23.128Z"
+  },
+  {
+    "id": "cmw1y89c50004l508uz2nh6n6",
+    "userId": "cmtfvq4vx0000wo44i79y9n5d",
+    "provider": "Groq Cloud",
+    "enabled": false,
+    "defaultModel": "llama-3.2-11b-vision-preview",
+    "updatedAt": "2026-11-04T10:03:23.128Z"
+  }
+]
