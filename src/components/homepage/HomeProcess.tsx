@@ -29,7 +29,7 @@ const STEPS = [
 
 export default function HomeProcess() {
     return (
-        <section className="px-4 sm:px-6 max-w-5xl mx-auto w-full mb-16">
+        <section className="px-4 sm:px-6 max-w-7xl mx-auto w-full mb-16">
             <div className="p-7 sm:p-9 rounded-2xl bg-[#13171e] border border-white/[0.08] shadow-lg">
                 <div className="text-center mb-8">
                     <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-widest">Workflow</span>

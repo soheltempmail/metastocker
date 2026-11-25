@@ -192,22 +192,25 @@ export function KeywordTagInput({
 
     const themes = {
         purple: {
-            container: "bg-black/50 border border-white/10 focus-within:ring-2 focus-within:ring-emerald-500/40 focus-within:border-emerald-500/60",
-            tag: "bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/20 shadow-xs",
+            container: "bg-[#12111d] border border-violet-400/25 focus-within:ring-2 focus-within:ring-violet-400/30 focus-within:border-violet-400/65",
+            tag: "bg-violet-500/12 text-slate-100 border border-violet-400/25 hover:bg-violet-500/20 shadow-xs",
             icon: "text-slate-400 hover:text-rose-400 hover:bg-rose-950/40",
-            cursorLine: "border-l-2 border-emerald-400",
+            cursorLine: "border-l-2 border-violet-400",
+            inputUnderline: "border-violet-400",
         },
         blue: {
-            container: "bg-black/50 border border-white/10 focus-within:ring-2 focus-within:ring-emerald-500/40 focus-within:border-emerald-500/60",
-            tag: "bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/20 shadow-xs",
+            container: "bg-[#0b151e] border border-sky-400/25 focus-within:ring-2 focus-within:ring-sky-400/30 focus-within:border-sky-400/65",
+            tag: "bg-sky-500/12 text-slate-100 border border-sky-400/25 hover:bg-sky-500/20 shadow-xs",
             icon: "text-slate-400 hover:text-rose-400 hover:bg-rose-950/40",
-            cursorLine: "border-l-2 border-emerald-400",
+            cursorLine: "border-l-2 border-sky-400",
+            inputUnderline: "border-sky-400",
         },
         emerald: {
-            container: "bg-black/50 border border-white/10 focus-within:ring-2 focus-within:ring-emerald-500/40 focus-within:border-emerald-500/60",
-            tag: "bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/20 shadow-xs",
+            container: "bg-[#0b1814] border border-emerald-400/25 focus-within:ring-2 focus-within:ring-emerald-400/30 focus-within:border-emerald-400/65",
+            tag: "bg-emerald-500/12 text-slate-100 border border-emerald-400/25 hover:bg-emerald-500/20 shadow-xs",
             icon: "text-slate-400 hover:text-rose-400 hover:bg-rose-950/40",
             cursorLine: "border-l-2 border-emerald-400",
+            inputUnderline: "border-emerald-400",
         },
     };
 
@@ -264,7 +267,7 @@ export function KeywordTagInput({
                 onPaste={handlePaste}
                 onBlur={handleInputBlur}
                 style={{ width: `${Math.max(30, inputValue.length * 9)}px` }}
-                className="bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none py-0 px-0.5 border-b-2 border-emerald-400"
+                className={`bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none py-0 px-0.5 border-b-2 ${currentTheme.inputUnderline}`}
             />
         );
     };
@@ -313,7 +316,7 @@ export function KeywordTagInput({
                                     }
                                 }}
                                 onBlur={() => handleSaveEdit(idx)}
-                                className="px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-800 border-2 border-emerald-400 text-white outline-none min-w-[70px] max-w-[180px]"
+                                className={`px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-900 border-2 ${currentTheme.inputUnderline} text-white outline-none min-w-[70px] max-w-[180px]`}
                             />
                         ) : (
                             <span

@@ -1,4 +1,4 @@
-//! TagGen Native Rust Serverless Backend
+//! MetaStocker Native Rust Serverless Backend
 //! High-performance Axum handlers, models, and PostgreSQL pooling.
 
 pub mod ai;

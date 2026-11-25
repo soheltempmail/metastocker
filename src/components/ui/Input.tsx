@@ -3,14 +3,15 @@ import { InputHTMLAttributes } from 'react';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
     label?: string;
+    labelClassName?: string;
     error?: string;
 }
 
-export function Input({ label, error, className = '', ...props }: InputProps) {
+export function Input({ label, labelClassName = '', error, className = '', ...props }: InputProps) {
     return (
         <div className="w-full">
             {label && (
-                <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                <label className={`block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300 ${labelClassName}`}>
                     {label}
                 </label>
             )}

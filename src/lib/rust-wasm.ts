@@ -36,9 +36,9 @@ export async function initWasm(): Promise<boolean> {
     
     wasmInstantiated = true;
     
-    // Load WASM bytes from public folder
+    // Load WASM bytes from public folder (allow browser + CDN caching)
     const wasmResponse = await fetch('/rust-wasm.wasm', {
-        cache: 'no-store',
+        cache: 'default',
     });
     const wasmBytes = await wasmResponse.arrayBuffer();
     

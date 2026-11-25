@@ -37,6 +37,15 @@ export interface Album {
     previews?: string[];
 }
 
+export interface ExifCacheEntry {
+    /** Fingerprint of the uploaded file (name + size + lastModified). */
+    key: string;
+    title: string;
+    description: string;
+    keywords: string;
+    updated: number;
+}
+
 export interface StoredFile {
     id: string;
     albumName: string;

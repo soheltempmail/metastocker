@@ -136,7 +136,7 @@ export default function CSVExportMenu({
                             <div className="min-w-0 flex-1">
                                 <h3 className="text-xs font-bold text-white">Export metadata</h3>
                                 <p className="text-[10px] text-slate-400">
-                                    {fileCount} {fileCount === 1 ? "file" : "files"} in this album
+                                    {fileCount} {fileCount === 1 ? "file" : "files"} in this folder
                                 </p>
                             </div>
                         </div>

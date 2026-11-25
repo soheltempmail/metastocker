@@ -143,7 +143,7 @@ export function MetadataPanel({
                         placeholder={selectedFile ? "Enter title..." : "Title will appear here..."}
                         rows={3}
                         heightClass="h-[72px]"
-                        colorTheme="emerald"
+                        colorTheme="blue"
                         disabled={!selectedFile}
                     />
 
@@ -161,21 +161,24 @@ export function MetadataPanel({
                         disabled={!selectedFile}
                     />
 
-                    <div>
-                        <label className="block text-xs mb-1 flex items-center justify-between">
+                    <div className="rounded-xl border border-violet-400/25 bg-violet-950/15 p-2.5">
+                        <label className="block text-xs mb-1.5 flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <span className="text-slate-200 font-semibold text-xs">Keywords</span>
+                                <span className="inline-flex items-center gap-1.5 text-violet-200 font-semibold text-xs">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-violet-400" />
+                                    Keywords
+                                </span>
                                 {selectedFile?.keywords?.trim() && (
                                     <button
                                         type="button"
                                         onClick={() => handleCopy("keywords", selectedFile.keywords)}
-                                        className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-emerald-400 px-1.5 py-0.5 rounded-md hover:bg-white/[0.06] transition-colors"
+                                        className="inline-flex items-center gap-1 text-[10px] text-slate-300 hover:text-violet-200 px-1.5 py-0.5 rounded-md hover:bg-violet-500/15 transition-colors"
                                         title="Copy all keywords"
                                     >
                                         {copiedField === "keywords" ? (
                                             <>
-                                                <Check size={10} className="text-emerald-400" />
-                                                <span className="text-emerald-400 font-bold">Copied!</span>
+                                                <Check size={10} className="text-violet-300" />
+                                                <span className="text-violet-200 font-bold">Copied!</span>
                                             </>
                                         ) : (
                                             <>
@@ -186,7 +189,7 @@ export function MetadataPanel({
                                     </button>
                                 )}
                             </div>
-                            <span className="text-[11px] text-gray-400 font-normal">
+                            <span className="text-[10px] font-semibold text-violet-200/85 bg-violet-500/10 border border-violet-400/25 px-1.5 py-0.5 rounded-md">
                                 {selectedFile?.keywords ? selectedFile.keywords.split(',').filter(k => k.trim()).length : 0} keywords
                             </span>
                         </label>
@@ -194,7 +197,7 @@ export function MetadataPanel({
                             value={selectedFile ? selectedFile.keywords : ""}
                             onChange={(v) => selectedFile && onMetadataChange(selectedFile.id, 'keywords', v)}
                             placeholder={selectedFile ? "Enter keywords..." : "Keywords will appear here..."}
-                            colorTheme="emerald"
+                            colorTheme="purple"
                             className="min-h-[120px] h-auto"
                             disabled={!selectedFile}
                         />
@@ -228,22 +231,37 @@ interface MetadataFieldProps {
 
 const THEMES = {
     blue: {
-        bg: "bg-black/50 dark:bg-black/60",
-        border: "border-white/10 dark:border-white/10",
-        focus: "focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/80",
-        label: "text-slate-200 font-semibold text-xs",
+        card: "rounded-xl border border-sky-400/25 bg-sky-950/15 p-2.5",
+        dot: "bg-sky-400",
+        bg: "bg-[#0b151e]",
+        border: "border-sky-400/25",
+        focus: "focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400/65",
+        label: "text-sky-200 font-semibold text-xs",
+        badge: "text-sky-200/85 bg-sky-500/10 border border-sky-400/25",
+        copyHover: "hover:text-sky-200 hover:bg-sky-500/15",
+        copyDone: "text-sky-300",
     },
     emerald: {
-        bg: "bg-black/50 dark:bg-black/60",
-        border: "border-white/10 dark:border-white/10",
-        focus: "focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/80",
-        label: "text-slate-200 font-semibold text-xs",
+        card: "rounded-xl border border-emerald-400/25 bg-emerald-950/15 p-2.5",
+        dot: "bg-emerald-400",
+        bg: "bg-[#0b1814]",
+        border: "border-emerald-400/25",
+        focus: "focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400/65",
+        label: "text-emerald-200 font-semibold text-xs",
+        badge: "text-emerald-200/85 bg-emerald-500/10 border border-emerald-400/25",
+        copyHover: "hover:text-emerald-200 hover:bg-emerald-500/15",
+        copyDone: "text-emerald-300",
     },
     purple: {
-        bg: "bg-black/50 dark:bg-black/60",
-        border: "border-white/10 dark:border-white/10",
-        focus: "focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/80",
-        label: "text-slate-200 font-semibold text-xs",
+        card: "rounded-xl border border-violet-400/25 bg-violet-950/15 p-2.5",
+        dot: "bg-violet-400",
+        bg: "bg-[#12111d]",
+        border: "border-violet-400/25",
+        focus: "focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400/65",
+        label: "text-violet-200 font-semibold text-xs",
+        badge: "text-violet-200/85 bg-violet-500/10 border border-violet-400/25",
+        copyHover: "hover:text-violet-200 hover:bg-violet-500/15",
+        copyDone: "text-violet-300",
     },
 };
 
@@ -263,21 +281,24 @@ function MetadataField({
     const theme = THEMES[colorTheme] || THEMES.emerald;
 
     return (
-        <div>
-            <label className="block text-xs mb-1 flex items-center justify-between">
+        <div className={theme.card}>
+            <label className="block text-xs mb-1.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <span className={theme.label}>{label}</span>
+                    <span className={`inline-flex items-center gap-1.5 ${theme.label}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${theme.dot}`} />
+                        {label}
+                    </span>
                     {onCopy && value?.trim() && (
                         <button
                             type="button"
                             onClick={onCopy}
-                            className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-emerald-400 px-1.5 py-0.5 rounded-md hover:bg-white/[0.06] transition-colors"
+                            className={`inline-flex items-center gap-1 text-[10px] text-slate-300 px-1.5 py-0.5 rounded-md transition-colors ${theme.copyHover}`}
                             title={`Copy ${label}`}
                         >
                             {isCopied ? (
                                 <>
-                                    <Check size={10} className="text-emerald-400" />
-                                    <span className="text-emerald-400 font-bold">Copied!</span>
+                                    <Check size={10} className={theme.copyDone} />
+                                    <span className={`${theme.copyDone} font-bold`}>Copied!</span>
                                 </>
                             ) : (
                                 <>
@@ -288,8 +309,8 @@ function MetadataField({
                         </button>
                     )}
                 </div>
-                <span className="text-[11px] text-gray-400 font-normal">
-                    {charCount} characters
+                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${theme.badge}`}>
+                    {charCount} chars
                 </span>
             </label>
             <textarea
@@ -300,8 +321,8 @@ function MetadataField({
                 disabled={disabled}
                 className={`w-full ${heightClass} px-2.5 py-1.5 ${theme.bg} border ${theme.border} rounded-lg ${
                     disabled
-                        ? "cursor-default text-gray-400 placeholder-gray-500"
-                        : "focus:ring-2 " + theme.focus + " focus:border-transparent text-gray-100 placeholder-gray-500"
+                        ? "cursor-default text-slate-400 placeholder-slate-500"
+                        : theme.focus + " text-slate-100 placeholder-slate-500"
                 } outline-none text-xs font-normal leading-relaxed resize-y overflow-y-auto custom-scrollbar transition-all`}
             />
         </div>

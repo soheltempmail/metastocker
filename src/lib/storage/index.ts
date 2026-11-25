@@ -7,7 +7,8 @@ import type {
     GeneratorSettings,
     ApiKeysLocalState,
     ModelMemory,
-    StorageStats
+    StorageStats,
+    ExifCacheEntry
 } from '@/lib/types';
 import * as opfs from './opfs';
 
@@ -25,10 +26,14 @@ interface TagGenDB extends DBSchema {
         key: string;
         value: ProviderSettings | GeneratorDefaults | ApiKeysLocalState | ModelMemory;
     };
+    exifCache: {
+        key: string;
+        value: ExifCacheEntry;
+    };
 }
 
 const DB_NAME = 'taggen-db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const initDB = async () => {
     const db = await openDB<TagGenDB>(DB_NAME, DB_VERSION, {
@@ -42,6 +47,9 @@ const initDB = async () => {
             }
             if (!db.objectStoreNames.contains('settings')) {
                 db.createObjectStore('settings', { keyPath: 'name' });
+            }
+            if (!db.objectStoreNames.contains('exifCache')) {
+                db.createObjectStore('exifCache', { keyPath: 'key' });
             }
         },
     });
@@ -129,7 +137,7 @@ export const albumRepository = {
         const db = await initDB();
         const existingNew = await db.get('albums', trimmedNew);
         if (existingNew) {
-            throw new Error(`An album with name "${trimmedNew}" already exists.`);
+            throw new Error(`A folder with name "${trimmedNew}" already exists.`);
         }
 
         const oldAlbum = await db.get('albums', trimmedOld);
@@ -168,6 +176,11 @@ export const fileRepository = {
     async getAll(): Promise<StoredFile[]> {
         const db = await initDB();
         return db.getAll('files');
+    },
+
+    async count(): Promise<number> {
+        const db = await initDB();
+        return db.count('files');
     },
 
     async getByAlbum(albumName: string): Promise<StoredFile[]> {
@@ -335,14 +348,35 @@ export const settingsRepository = {
     },
 };
 
+// EXIF cache repository
+// Remembers metadata read from an uploaded file so the same file is never
+// parsed twice in this browser. Keyed by name + size + lastModified.
+export const exifCacheRepository = {
+    async get(key: string): Promise<ExifCacheEntry | undefined> {
+        const db = await initDB();
+        return db.get('exifCache', key);
+    },
+
+    async save(entry: ExifCacheEntry): Promise<void> {
+        const db = await initDB();
+        await db.put('exifCache', entry);
+    },
+
+    async delete(key: string): Promise<void> {
+        const db = await initDB();
+        await db.delete('exifCache', key);
+    },
+};
+
 // Database operations
 export const clearAllData = async (): Promise<void> => {
     const db = await initDB();
-    const tx = db.transaction(['albums', 'files', 'settings'], 'readwrite');
+    const tx = db.transaction(['albums', 'files', 'settings', 'exifCache'], 'readwrite');
     await Promise.all([
         tx.objectStore('albums').clear(),
         tx.objectStore('files').clear(),
         tx.objectStore('settings').clear(),
+        tx.objectStore('exifCache').clear(),
     ]);
     await tx.done;
     await opfs.clearAll();
@@ -360,6 +394,7 @@ export const storeFolderPath = albumRepository.updateFolderPath;
 export const saveFile = fileRepository.save;
 export const saveFiles = fileRepository.saveBatch;
 export const getAllFiles = fileRepository.getAll;
+export const countFiles = fileRepository.count;
 export const getAlbumFiles = fileRepository.getByAlbum;
 export const cleanupFileBlobs = fileRepository.cleanupBlobs;
 export const getStorageStats = fileRepository.getStorageStats;
@@ -370,6 +405,9 @@ export const getAllProviderSettings = settingsRepository.getAllProviders;
 export const getProviderSettings = settingsRepository.getProvider;
 export const saveGeneratorDefaults = settingsRepository.saveGeneratorDefaults;
 export const getGeneratorDefaults = settingsRepository.getGeneratorDefaults;
+
+export const getCachedExif = exifCacheRepository.get;
+export const saveCachedExif = exifCacheRepository.save;
 
 export { initDB };
 export * as opfs from './opfs';

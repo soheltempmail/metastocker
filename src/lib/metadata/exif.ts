@@ -6,6 +6,14 @@ export interface JpegEmbedMetadata {
     keywords: string;
 }
 
+/**
+ * Stable key for caching a file's EXIF result in browser storage.
+ * Built only from file metadata so a cache hit avoids reading the file at all.
+ */
+export function buildExifCacheKey(file: File): string {
+    return `${file.name.toLowerCase()}|${file.size}|${file.lastModified}`;
+}
+
 /** Read EXIF data from a JPEG/EXIF-enabled file/buffer.
  * Returns title, description, and keywords if present, otherwise defaults. */
 export function readExifFromJpeg(buffer: ArrayBuffer): JpegEmbedMetadata {

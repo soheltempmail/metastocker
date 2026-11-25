@@ -24,8 +24,13 @@ import {
     isGhostscriptLoaded,
     loadGhostscript,
 } from "@/lib/media";
-import { readExifFromJpeg } from "@/lib/metadata/exif";
-import { albumRepository, fileRepository, opfs, settingsRepository } from "@/lib/storage";
+import { buildExifCacheKey, readExifFromJpeg } from "@/lib/metadata/exif";
+import { albumRepository, exifCacheRepository, fileRepository, opfs, settingsRepository } from "@/lib/storage";
+import UploadProgressModal, {
+    type UploadProgressState,
+    type UploadResult,
+    type UploadStage,
+} from "@/components/generator/UploadProgressModal";
 import type {
     FileWithMetadata,
     GenerationProgress,
@@ -44,7 +49,14 @@ import {
 } from "lucide-react";
 
 import { buildKeyQueue } from "@/lib/generator/keyRotation";
-import { generateMetadataForFile, buildLocalMetadata } from "@/lib/generator/providerClient";
+import { generateMetadataForFile } from "@/lib/generator/providerClient";
+import { useSession } from "@/lib/auth/session";
+import {
+    consumeJwtToken,
+    getLocalTokenQuota,
+    syncTokenQuotaJwt,
+    type TokenQuotaState,
+} from "@/lib/generator/tokenQuota";
 
 const DEFAULT_SETTINGS: GeneratorSettings = {
     useMetadataContext: false,
@@ -75,6 +87,7 @@ export default function GeneratorPage() {
     const [colorFilter, setColorFilter] = useState<ColorFilter>("all");
     const [isDragging, setIsDragging] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
 
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
@@ -95,6 +108,12 @@ export default function GeneratorPage() {
     const [providers, setProviders] = useState<ProviderSettings[]>([]);
     const [singleGeneratingId, setSingleGeneratingId] = useState<string | null>(null);
     const keyQueueIndexRef = useRef(0);
+    const session = useSession();
+    const tokenUserId = session?.user?.id || "guest";
+    const tokenTier = session?.user?.tier || "free";
+    const [tokenQuota, setTokenQuota] = useState<TokenQuotaState>(() =>
+        getLocalTokenQuota(tokenUserId, tokenTier)
+    );
 
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const objectUrlsRef = useRef<Set<string>>(new Set());
@@ -124,6 +143,17 @@ export default function GeneratorPage() {
             .then(setProviders)
             .catch(() => setProviders([]));
     }, []);
+
+    useEffect(() => {
+        setTokenQuota(getLocalTokenQuota(tokenUserId, tokenTier));
+        void syncTokenQuotaJwt(tokenUserId, tokenTier, session?.token).then(setTokenQuota);
+    }, [session?.token, tokenTier, tokenUserId]);
+
+    const consumeOneToken = useCallback(async (): Promise<TokenQuotaState> => {
+        const updated = await consumeJwtToken(tokenUserId, tokenTier, session?.token, 1);
+        setTokenQuota(updated);
+        return updated;
+    }, [session?.token, tokenTier, tokenUserId]);
 
     const providerStats = useMemo(() => getProviderStats(providers), [providers]);
 
@@ -225,7 +255,7 @@ export default function GeneratorPage() {
                 setSelectedFileId(loadedFiles[0]?.id ?? null);
             } catch (error) {
                 console.error(`Failed to load album "${albumNameToLoad}":`, error);
-                addToast("Failed to load album files", "error");
+                addToast("Failed to load folder files", "error");
             }
         },
         [addToast, revokeObjectUrl, trackObjectUrl]
@@ -310,15 +340,37 @@ export default function GeneratorPage() {
     /** Store originals in OPFS and metadata/thumbnails in IndexedDB. */
     const processFiles = useCallback(
         async (incoming: File[]) => {
+            if (!session) {
+                addToast("Please log in before uploading files", "warning");
+                navigate("/login");
+                return;
+            }
+
             const targetAlbum = albumName.trim();
             if (!targetAlbum) {
-                addToast("Enter an album name first", "warning");
+                addToast("Enter a folder name first", "warning");
                 return;
             }
             if (incoming.length === 0) return;
 
             setIsSaving(true);
             const added: FileWithMetadata[] = [];
+            const results: UploadResult[] = [];
+            let completedCount = 0;
+
+            const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+            const updateStage = (stage: UploadStage, currentFileName?: string) => {
+                setUploadProgress((prev) => (prev ? { ...prev, stage, currentFileName } : prev));
+            };
+
+            setUploadProgress({
+                stage: "uploading",
+                total: incoming.length,
+                completed: 0,
+                currentFileName: incoming[0]?.name,
+                results: [],
+            });
+            await tick();
 
             for (const file of incoming) {
                 const id = crypto.randomUUID();
@@ -333,36 +385,39 @@ export default function GeneratorPage() {
                 let description = "";
                 let keywords = "";
 
-                // EXIF Metadata extraction for JPEG/JPG
-                if (!isVideo && !isVector && !isSvg && (file.type.includes("jpeg") || file.name.toLowerCase().endsWith(".jpg") || file.name.toLowerCase().endsWith(".jpeg"))) {
+                const result: UploadResult = { name: file.name, hasMetadata: false };
+
+                updateStage("uploading", file.name);
+                await tick();
+
+                // Ghostscript and the vector converter only start up here, once a file
+                // that needs them has actually been uploaded.
+                let convertedVector: Blob | null = null;
+                updateStage("converting", file.name);
+                await tick();
+                if (isVector) {
                     try {
-                        const buffer = await file.arrayBuffer();
-                        const exif = readExifFromJpeg(buffer);
-                        title = exif.title || "";
-                        description = exif.description || "";
-                        keywords = exif.keywords || "";
+                        if (!isGhostscriptLoaded()) {
+                            await loadGhostscript();
+                        }
+                        convertedVector = await convertVectorToJpeg(file);
                     } catch {
-                        // EXIF extraction is best effort
+                        convertedVector = null;
                     }
                 }
+
+                updateStage("compressing", file.name);
+                await tick();
 
                 try {
                     if (isVideo) {
                         thumbnail = await extractVideoFrame(file, 300);
                         preview = trackObjectUrl(URL.createObjectURL(thumbnail));
                     } else if (isVector) {
-                        try {
-                            if (!isGhostscriptLoaded()) {
-                                await loadGhostscript();
-                            }
-                            const converted = await convertVectorToJpeg(file);
-                            if (converted) {
-                                thumbnail = converted;
-                                preview = await createThumbnailDataUrl(converted, 300);
-                            } else {
-                                preview = createVectorThumbnail(file.name);
-                            }
-                        } catch {
+                        if (convertedVector) {
+                            thumbnail = convertedVector;
+                            preview = await createThumbnailDataUrl(convertedVector, 300);
+                        } else {
                             preview = createVectorThumbnail(file.name);
                         }
                     } else if (isSvg) {
@@ -378,6 +433,48 @@ export default function GeneratorPage() {
                     console.error(`Could not create thumbnail for "${file.name}":`, error);
                     preview = isSvg || isVideo ? trackObjectUrl(URL.createObjectURL(file)) : undefined;
                 }
+
+                // EXIF is only checked now, as part of the upload. A hit in the browser
+                // cache avoids re-reading (and re-parsing) the file entirely.
+                updateStage("checking-exif", file.name);
+                await tick();
+                const isJpeg =
+                    !isVideo &&
+                    !isVector &&
+                    !isSvg &&
+                    (file.type.includes("jpeg") ||
+                        file.name.toLowerCase().endsWith(".jpg") ||
+                        file.name.toLowerCase().endsWith(".jpeg"));
+                if (isJpeg) {
+                    const cacheKey = buildExifCacheKey(file);
+                    try {
+                        const cached = await exifCacheRepository.get(cacheKey);
+                        if (cached) {
+                            title = cached.title;
+                            description = cached.description;
+                            keywords = cached.keywords;
+                            result.fromCache = true;
+                        } else {
+                            const buffer = await file.arrayBuffer();
+                            const exif = readExifFromJpeg(buffer);
+                            title = exif.title;
+                            description = exif.description;
+                            keywords = exif.keywords;
+                            if (exif.title || exif.description || exif.keywords) {
+                                await exifCacheRepository.save({ key: cacheKey, ...exif, updated: Date.now() });
+                            }
+                        }
+                    } catch {
+                        // Unreadable EXIF is fine; the file is still added.
+                    }
+                }
+
+                result.hasMetadata = Boolean(title || description || keywords);
+                results.push(result);
+                completedCount += 1;
+                setUploadProgress((prev) =>
+                    prev ? { ...prev, completed: completedCount, results: [...results] } : prev
+                );
 
                 const item: FileWithMetadata = {
                     id,
@@ -417,6 +514,19 @@ export default function GeneratorPage() {
                 }
             }
 
+            // Upload finished: load the new files into the grid and show the check summary.
+            setUploadProgress((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          stage: "done",
+                          completed: completedCount,
+                          currentFileName: undefined,
+                          results: [...results],
+                      }
+                    : prev
+            );
+
             if (added.length > 0) {
                 setFiles((prev) => [...prev, ...added]);
                 setSelectedFileId((prev) => prev ?? added[0].id);
@@ -439,11 +549,18 @@ export default function GeneratorPage() {
                 }
 
                 addToast(`Added ${added.length} ${added.length === 1 ? "file" : "files"}`, "success");
+
+                // Let the navbar know content now exists in this browser.
+                try {
+                    window.dispatchEvent(new Event("taggen-upload-change"));
+                } catch {
+                    // Ignore environments without window events.
+                }
             }
 
             setIsSaving(false);
         },
-        [addToast, albumName, settings, trackObjectUrl]
+        [addToast, albumName, navigate, session, settings, trackObjectUrl]
     );
 
     const handleFileUpload = useCallback(
@@ -586,8 +703,19 @@ export default function GeneratorPage() {
             const target = files.find((f) => f.id === fileId);
             if (!target || isGenerating || singleGeneratingId) return;
 
-            setSingleGeneratingId(fileId);
             const keyQueue = buildKeyQueue(providers);
+            if (keyQueue.length > 0) {
+                const latestQuota = getLocalTokenQuota(tokenUserId, tokenTier);
+                if (!latestQuota.is_unlimited && latestQuota.remaining <= 0) {
+                    addToast(
+                        `Daily token limit reached (${latestQuota.used}/${latestQuota.daily_limit}). Upgrade to Pro for unlimited generation.`,
+                        "error"
+                    );
+                    return;
+                }
+            }
+
+            setSingleGeneratingId(fileId);
 
             try {
                 const { result, providerUsed, nextIndex } = await generateMetadataForFile({
@@ -606,6 +734,11 @@ export default function GeneratorPage() {
                 handleMetadataChange(target.id, "title", result.title);
                 handleMetadataChange(target.id, "description", result.description);
                 handleMetadataChange(target.id, "keywords", result.keywords);
+
+                if (providerUsed !== "Local Stock Engine") {
+                    await consumeOneToken();
+                }
+
                 addToast(`Generated metadata using ${providerUsed}`, "success");
             } catch (err: any) {
                 addToast(err?.message || "Failed to generate metadata", "error");
@@ -616,6 +749,7 @@ export default function GeneratorPage() {
         },
         [
             albumName,
+            consumeOneToken,
             files,
             handleMetadataChange,
             isGenerating,
@@ -623,6 +757,8 @@ export default function GeneratorPage() {
             providers,
             settings,
             singleGeneratingId,
+            tokenTier,
+            tokenUserId,
             addToast,
         ]
     );
@@ -631,9 +767,20 @@ export default function GeneratorPage() {
         async (targets: FileWithMetadata[]) => {
             if (targets.length === 0) return;
 
+            const keyQueue = buildKeyQueue(providers);
+            if (keyQueue.length > 0) {
+                const latestQuota = getLocalTokenQuota(tokenUserId, tokenTier);
+                if (!latestQuota.is_unlimited && latestQuota.remaining <= 0) {
+                    addToast(
+                        `Daily token limit reached (${latestQuota.used}/${latestQuota.daily_limit}). Upgrade to Pro for unlimited generation.`,
+                        "error"
+                    );
+                    return;
+                }
+            }
+
             stoppedRef.current = false;
             generationStateRef.current = "running";
-            const keyQueue = buildKeyQueue(providers);
             const totalKeys = providerStats.totalKeys;
             const delayMs =
                 totalKeys === 0 ? 250 : totalKeys <= 2 ? 6_000 : totalKeys <= 4 ? 3_000 : 1_500;
@@ -683,6 +830,14 @@ export default function GeneratorPage() {
                     handleMetadataChange(file.id, "description", metadata.description);
                     handleMetadataChange(file.id, "keywords", metadata.keywords);
                     successes += 1;
+
+                    if (providerUsed !== "Local Stock Engine") {
+                        const tokenResult = await consumeOneToken();
+                        if (!tokenResult.is_unlimited && tokenResult.remaining <= 0) {
+                            addToast("Daily token limit reached. Remaining files paused.", "warning");
+                            stoppedRef.current = true;
+                        }
+                    }
                 } catch {
                     failures += 1;
                 }
@@ -726,11 +881,14 @@ export default function GeneratorPage() {
         [
             addToast,
             albumName,
+            consumeOneToken,
             handleMetadataChange,
             promptContext,
             providerStats,
             providers,
             settings,
+            tokenTier,
+            tokenUserId,
             waitWhilePaused,
         ]
     );
@@ -763,6 +921,23 @@ export default function GeneratorPage() {
 
     const gridFilterControls = (
         <div className="flex items-center gap-2">
+            <div
+                className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 backdrop-blur-sm ${
+                    tokenQuota.is_unlimited
+                        ? "border-amber-400/30 bg-amber-950/60 text-amber-200"
+                        : tokenQuota.remaining > 0
+                        ? "border-emerald-400/30 bg-emerald-950/60 text-emerald-200"
+                        : "border-rose-400/30 bg-rose-950/60 text-rose-200"
+                }`}
+                title="Daily AI provider generation tokens (signed JWT in cookie & localStorage)"
+            >
+                <span>Tokens:</span>
+                <span>
+                    {tokenQuota.is_unlimited
+                        ? "Unlimited"
+                        : `${tokenQuota.remaining}/${tokenQuota.daily_limit}`}
+                </span>
+            </div>
             <ColorFilterDropdown
                 value={colorFilter}
                 onChange={setColorFilter}
@@ -789,7 +964,7 @@ export default function GeneratorPage() {
                         <UploadCloud className="mx-auto h-12 w-12 text-emerald-400 animate-bounce" />
                         <h3 className="mt-2 text-base font-bold text-white">Drop images or videos here</h3>
                         <p className="mt-1 text-xs text-gray-400">
-                            Files will be added directly to <span className="font-semibold text-emerald-400">{albumName || "current album"}</span>
+                            Files will be added directly to <span className="font-semibold text-emerald-400">{albumName || "current folder"}</span>
                         </p>
                     </div>
                 </div>
@@ -866,13 +1041,13 @@ export default function GeneratorPage() {
                                     <EmptyState
                                         albumName={albumName}
                                         isDragging={isDragging}
-                                        isUnauthenticated={false}
+                                        isUnauthenticated={!session}
                                         onDragOver={handleDragOver}
                                         onDragEnter={handleDragEnter}
                                         onDragLeave={handleDragLeave}
                                         onDrop={handleDrop}
                                         onFileUpload={handleFileUpload}
-                                        onLoginRequired={() => {}}
+                                        onLoginRequired={() => navigate("/login")}
                                     />
                                 </div>
                             ) : (
@@ -933,6 +1108,11 @@ export default function GeneratorPage() {
                     onChange={handleFileUpload}
                 />
             </div>
+
+            <UploadProgressModal
+                progress={uploadProgress}
+                onClose={() => setUploadProgress(null)}
+            />
 
             <ProcessingConfirmModal
                 isOpen={isConfirmOpen}

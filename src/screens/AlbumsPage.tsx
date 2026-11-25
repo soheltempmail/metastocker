@@ -77,7 +77,7 @@ export default function AlbumsPage() {
             setAlbums(reconciled.sort((a, b) => b.updated - a.updated));
         } catch (error) {
             console.error("Failed to load albums:", error);
-            addToast("Failed to load albums", "error");
+            addToast("Failed to load folders", "error");
         } finally {
             setLoading(false);
         }
@@ -112,7 +112,7 @@ export default function AlbumsPage() {
 
         try {
             if (await albumRepository.get(name)) {
-                addToast(`An album named "${name}" already exists`, "warning");
+                addToast(`A folder named "${name}" already exists`, "warning");
                 return;
             }
 
@@ -128,27 +128,27 @@ export default function AlbumsPage() {
 
             setIsCreateModalOpen(false);
             setCreateAlbumName("");
-            addToast(`Album "${name}" created`, "success");
+            addToast(`Folder "${name}" created`, "success");
             await loadAlbums();
         } catch (error) {
             console.error("Failed to create album:", error);
-            addToast("Failed to create album", "error");
+            addToast("Failed to create folder", "error");
         }
     }, [addToast, createAlbumName, loadAlbums]);
 
     const handleDeleteAlbum = useCallback(
         async (name: string) => {
-            if (!window.confirm(`Delete album "${name}" and all of its files? This cannot be undone.`)) return;
+            if (!window.confirm(`Delete folder "${name}" and all of its files? This cannot be undone.`)) return;
 
             setBusyAlbum(name);
             try {
                 await albumRepository.delete(name);
                 await opfs.clearAlbum(name).catch(() => {});
-                addToast(`Album "${name}" deleted`, "info");
+                addToast(`Folder "${name}" deleted`, "info");
                 await loadAlbums();
             } catch (error) {
                 console.error(`Failed to delete album "${name}":`, error);
-                addToast("Failed to delete album", "error");
+                addToast("Failed to delete folder", "error");
             } finally {
                 setBusyAlbum(null);
             }
@@ -164,7 +164,7 @@ export default function AlbumsPage() {
     );
 
     return (
-        <div className="min-h-0 flex-1 bg-[#09110d] p-4 md:p-6 overflow-y-auto">
+        <div className="min-h-0 flex-1 p-4 md:p-6 overflow-y-auto">
             <ToastContainer toasts={toasts} onRemove={removeToast} />
 
             <div className="mb-6 max-w-7xl mx-auto">
@@ -172,10 +172,10 @@ export default function AlbumsPage() {
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
                             <Folder className="h-6 w-6 text-emerald-400" />
-                            Albums
+                            Folders
                         </h1>
                         <p className="mt-1 text-sm text-slate-400">
-                            Manage and organize your local media albums stored safely in browser storage.
+                            Manage and organize your local media folders stored safely in browser storage.
                         </p>
                     </div>
 
@@ -186,7 +186,7 @@ export default function AlbumsPage() {
                             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/20 border border-emerald-300/40 transition-all hover:scale-[1.01] active:scale-[0.99]"
                         >
                             <Plus size={16} className="stroke-[2.5]" />
-                            Create Album
+                            Create Folder
                         </button>
                     </div>
                 </div>
@@ -196,7 +196,7 @@ export default function AlbumsPage() {
                 {loading ? (
                     <div className="mt-8 flex items-center justify-center p-12 text-sm text-slate-400">
                         <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent mr-2" />
-                        Loading albums from browser storage…
+                        Loading folders from browser storage…
                     </div>
                 ) : (
                     <>
@@ -204,10 +204,10 @@ export default function AlbumsPage() {
                             <div className="mt-8 rounded-2xl border border-dashed border-white/[0.1] bg-[#13171e]/60 p-12 text-center">
                                 <Images className="mx-auto h-12 w-12 text-slate-500" />
                                 <h3 className="mt-3 text-base font-semibold text-white">
-                                    No albums yet
+                                    No folders yet
                                 </h3>
                                 <p className="mt-1 text-sm text-slate-400">
-                                    Create your first album to get started organizing your media files.
+                                    Create your first folder to get started organizing your media files.
                                 </p>
                                 <button
                                     type="button"
@@ -215,7 +215,7 @@ export default function AlbumsPage() {
                                     className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/20 border border-emerald-300/40 transition-all hover:scale-[1.01] active:scale-[0.99]"
                                 >
                                     <Plus size={15} className="stroke-[2.5]" />
-                                    Create Album
+                                    Create Folder
                                 </button>
                             </div>
                         )}
@@ -245,7 +245,7 @@ export default function AlbumsPage() {
                                         ) : (
                                             <div className="flex flex-col items-center gap-1 text-slate-500">
                                                 <Images size={28} />
-                                                <span className="text-xs">Empty album</span>
+                                                <span className="text-xs">Empty folder</span>
                                             </div>
                                         )}
                                     </div>
@@ -290,7 +290,7 @@ export default function AlbumsPage() {
                                             onClick={() => void handleDeleteAlbum(album.name)}
                                             disabled={busyAlbum === album.name}
                                             className="inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-50 transition-colors"
-                                            title="Delete Album"
+                                            title="Delete Folder"
                                         >
                                             <Trash2 size={13} />
                                         </button>
@@ -302,7 +302,7 @@ export default function AlbumsPage() {
                 )}
             </div>
 
-            {/* Create Album Modal */}
+            {/* Create Folder Modal */}
             {isCreateModalOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
@@ -318,8 +318,8 @@ export default function AlbumsPage() {
                                     <FolderPlus size={20} />
                                 </div>
                                 <div>
-                                    <h2 className="text-base font-bold text-white">Create Album</h2>
-                                    <p className="text-xs text-slate-400">Enter a name for your new album</p>
+                                    <h2 className="text-base font-bold text-white">Create Folder</h2>
+                                    <p className="text-xs text-slate-400">Enter a name for your new folder</p>
                                 </div>
                             </div>
                             <button
@@ -335,7 +335,7 @@ export default function AlbumsPage() {
                         {/* Input */}
                         <div className="mt-5 space-y-2">
                             <label htmlFor="album-name-input" className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-                                Album Name
+                                Folder Name
                             </label>
                             <input
                                 id="album-name-input"
@@ -368,7 +368,7 @@ export default function AlbumsPage() {
                                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/25 border border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
                             >
                                 <Plus size={14} className="stroke-[2.5]" />
-                                Create Album
+                                Create Folder
                             </button>
                         </div>
                     </div>

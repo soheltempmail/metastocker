@@ -1,4 +1,4 @@
-import { RotateCw, FileCode2, FileSpreadsheet } from "lucide-react";
+import { RotateCw, FileCode2, FileSpreadsheet, Sparkles } from "lucide-react";
 
 const FEATURES = [
     {
@@ -23,7 +23,17 @@ const FEATURES = [
 
 export default function HomeFeatures() {
     return (
-        <section className="px-4 sm:px-6 max-w-5xl mx-auto w-full mb-16">
+        <section className="px-4 sm:px-6 max-w-7xl mx-auto w-full mb-16">
+            <div className="mb-6 flex flex-col items-center text-center">
+                <div className="w-10 h-10 mb-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                    <Sparkles className="w-5 h-5" />
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-white">Built for stock contributors</h2>
+                <p className="mt-1 text-xs sm:text-sm text-slate-400">
+                    Key rotation, every file format, and agency-ready exports — without a server.
+                </p>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
                 {FEATURES.map(({ icon: Icon, badge, title, body }) => (
                     <div

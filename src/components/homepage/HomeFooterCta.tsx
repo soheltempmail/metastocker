@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 
 export default function HomeFooterCta() {
     return (
-        <section className="relative px-4 sm:px-6 max-w-4xl mx-auto w-full mb-16 text-center">
+        <section className="relative px-4 sm:px-6 max-w-5xl mx-auto w-full mb-16 text-center">
             <div className="p-8 sm:p-12 rounded-3xl bg-[#13171e]/90 border border-white/10 shadow-2xl flex flex-col items-center relative overflow-hidden backdrop-blur-sm z-10">
                 {/* Subtle top ambient sheen inside card */}
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-20 bg-emerald-500/10 blur-3xl pointer-events-none" />

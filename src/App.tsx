@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect } from "react";
-import { BrowserRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import ActionPanel from "@/components/generator/ActionPanel";
 import Navbar from "@/components/navbar/Navbar";
+import AmbientGlows from "@/components/layout/AmbientGlows";
 import HomePage from "@/screens/HomePage";
 import { saveSession } from "@/lib/auth/session";
 
@@ -15,6 +16,16 @@ const PromptsPage = lazy(() => import("@/screens/PromptsPage"));
 const UpscalerPage = lazy(() => import("@/screens/UpscalerPage"));
 const StockTrackerPage = lazy(() => import("@/screens/StockTrackerPage"));
 const GoogleCallbackPage = lazy(() => import("@/screens/GoogleCallbackPage"));
+const ProfilePage = lazy(() => import("@/screens/ProfilePage"));
+const SubscriptionPage = lazy(() => import("@/screens/SubscriptionPage"));
+const SupportPage = lazy(() => import("@/screens/SupportPage"));
+const AdminLoginPage = lazy(() => import("@/screens/admin/AdminLoginPage"));
+const AdminLayout = lazy(() => import("@/screens/admin/AdminLayout"));
+const AdminDashboardPage = lazy(() => import("@/screens/admin/AdminDashboardPage"));
+const AdminPaymentsPage = lazy(() => import("@/screens/admin/AdminPaymentsPage"));
+const AdminUsersPage = lazy(() => import("@/screens/admin/AdminUsersPage"));
+const AdminUserProfilePage = lazy(() => import("@/screens/admin/AdminUserProfilePage"));
+const AdminTierLimitsPage = lazy(() => import("@/screens/admin/AdminTierLimitsPage"));
 
 function PageFallback() {
   return (
@@ -28,6 +39,7 @@ function AppLayout() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const isHome = pathname === "/";
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
   // Global URL token listener: if user logs in via OAuth redirect, capture session and navigate to /generator
   useEffect(() => {
@@ -36,20 +48,41 @@ function AppLayout() {
     if (token) {
       const email = params.get("email") || "";
       const userId = params.get("user_id") || `user-${Date.now()}`;
+      const tier = params.get("tier") || "free";
       saveSession({
         token,
-        user: { id: userId, email, tier: "free" },
+        user: { id: userId, email, tier },
       });
       navigate("/generator", { replace: true });
     }
   }, [search, navigate]);
 
+  if (isAdminRoute) {
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          <Route path="/admin" element={<AdminLoginPage />} />
+          <Route path="/admin/*" element={<AdminLayout />}>
+            <Route path="dashboard" element={<AdminDashboardPage />} />
+            <Route path="payments" element={<AdminPaymentsPage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users/:userId/profile" element={<AdminUserProfilePage />} />
+            <Route path="tier-limits" element={<AdminTierLimitsPage />} />
+            <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    );
+  }
+
   return (
-    <div className="h-full w-full flex flex-col bg-[#09110d] text-slate-100 transition-colors overflow-hidden">
+    <div className="h-full w-full flex flex-col bg-[#0d1512] text-slate-100 transition-colors overflow-hidden">
       <Navbar />
       <div className={`flex-1 flex min-h-0 overflow-hidden relative ${isHome ? "p-0 gap-0" : "p-1 md:p-1.5 gap-1 md:gap-1.5"}`}>
         {!isHome && <ActionPanel />}
-        <main className="flex-1 min-w-0 flex flex-col h-full overflow-y-auto overflow-x-hidden">
+        <main className="relative flex-1 min-w-0 flex flex-col h-full overflow-y-auto overflow-x-hidden">
+          {!isHome && <AmbientGlows />}
+          <div className="relative z-10 flex flex-1 min-h-0 flex-col">
           <Suspense fallback={<PageFallback />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
@@ -62,10 +95,14 @@ function AppLayout() {
               <Route path="/upscaler" element={<UpscalerPage />} />
               <Route path="/stock-tracker" element={<StockTrackerPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/subscription" element={<SubscriptionPage />} />
+              <Route path="/support" element={<SupportPage />} />
               <Route path="/google-callback" element={<GoogleCallbackPage />} />
               <Route path="/api/auth/callback/google" element={<GoogleCallbackPage />} />
             </Routes>
           </Suspense>
+          </div>
         </main>
       </div>
     </div>

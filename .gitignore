@@ -27,6 +27,8 @@ npm-debug.log*
 
 # dev logs
 dev-server.log
+dev-run.log
+.dev-frontend.log
 dev-err.log
 dev-out.log
 .aider*

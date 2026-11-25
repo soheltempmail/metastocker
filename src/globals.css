@@ -29,13 +29,13 @@
 }
 
 .dark {
-  --background: #09110d;
+  --background: #0d1512;
   --foreground: #f0fdf4;
-  --glass-bg: rgba(8, 13, 10, 0.85);
+  --glass-bg: rgba(13, 21, 18, 0.85);
   --glass-border: rgba(16, 185, 129, 0.12);
-  --glass-strong-bg: rgba(8, 13, 10, 0.95);
+  --glass-strong-bg: rgba(13, 21, 18, 0.95);
   --glass-strong-border: rgba(16, 185, 129, 0.18);
-  --card-bg: #080d0a;
+  --card-bg: #13171e;
   --card-border: rgba(16, 185, 129, 0.12);
   --input-bg: rgba(12, 18, 14, 0.95);
   --input-border: rgba(16, 185, 129, 0.18);
@@ -58,13 +58,13 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --background: #000000;
+    --background: #0d1512;
     --foreground: #f8fafc;
-    --glass-bg: rgba(10, 10, 12, 0.85);
+    --glass-bg: rgba(13, 21, 18, 0.85);
     --glass-border: rgba(255, 255, 255, 0.08);
-    --glass-strong-bg: rgba(14, 14, 17, 0.95);
+    --glass-strong-bg: rgba(13, 21, 18, 0.95);
     --glass-strong-border: rgba(255, 255, 255, 0.12);
-    --card-bg: #0c0c0e;
+    --card-bg: #13171e;
     --card-border: rgba(255, 255, 255, 0.08);
     --input-bg: rgba(16, 16, 20, 0.95);
     --input-border: rgba(255, 255, 255, 0.12);

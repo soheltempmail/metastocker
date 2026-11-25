@@ -1,6 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import AccountMenu from "./AccountMenu";
+import { useSession } from "@/lib/auth/session";
+import { fileRepository } from "@/lib/storage";
 import {
   Sparkles,
   Folder,
@@ -9,6 +11,8 @@ import {
 
 export default function Navbar() {
   const { pathname } = useLocation();
+  const session = useSession();
+  const [hasUploads, setHasUploads] = useState(false);
   const isDark = typeof window !== "undefined" ? localStorage.getItem("theme") !== "light" : true;
 
   useEffect(() => {
@@ -24,13 +28,38 @@ export default function Navbar() {
     }
   }, [isDark]);
 
+  // Once this browser holds uploaded content, the Generator entry is redundant.
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      void fileRepository
+        .count()
+        .then((count) => {
+          if (!cancelled) setHasUploads(count > 0);
+        })
+        .catch(() => {
+          // Storage may be unavailable in private browsing.
+        });
+    };
+
+    refresh();
+    window.addEventListener("taggen-upload-change", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("taggen-upload-change", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  // Albums are account-bound, so the link stays hidden until the user signs in.
   const navLinks = [
-    { label: "Generator", href: "/generator", icon: Sparkles },
-    { label: "Albums", href: "/albums", icon: Folder },
+    ...(!hasUploads ? [{ label: "Generator", href: "/generator", icon: Sparkles }] : []),
+    ...(session ? [{ label: "Folder", href: "/albums", icon: Folder }] : []),
   ];
 
   return (
-    <header className="sticky top-0 z-40 shrink-0 border-b border-white/[0.08] bg-[#09110d] transition-colors duration-200">
+    <header className="sticky top-0 z-40 shrink-0 border-b border-white/[0.08] bg-[#0d1512] transition-colors duration-200">
       <div className="w-full px-3 sm:px-5 lg:px-6">
         <div className="h-14 sm:h-16 flex items-center justify-between gap-4">
           {/* Left Side: Logo & Brand */}
@@ -76,7 +105,7 @@ export default function Navbar() {
           </nav>
 
           {/* Right Side: User Profile & Login */}
-          <div className="flex-1 flex items-center justify-end min-w-0">
+          <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
             <AccountMenu />
           </div>
         </div>

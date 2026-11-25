@@ -69,7 +69,7 @@ export function EmptyState({
                     {!isAlbumNameValid ? "Let's Get Started" : "Select or Drag & Drop Media Files"}
                 </h2>
                 <p className="text-base sm:text-lg text-gray-300 mb-2">
-                    {!isAlbumNameValid ? "Enter an album name to begin" : "Files are stored in your browser, not our server"}
+                    {!isAlbumNameValid ? "Enter a folder name to begin" : "Files are stored in your browser, not our server"}
                 </p>
 
                 <div className="my-4 sm:my-6 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] backdrop-blur-md shadow-sm">

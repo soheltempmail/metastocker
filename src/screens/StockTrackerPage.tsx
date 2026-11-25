@@ -123,7 +123,7 @@ export default function StockTrackerPage() {
   ];
 
   return (
-    <div className="min-h-0 flex-1 bg-gray-50/50 p-4 md:p-6 dark:bg-gray-950 overflow-y-auto">
+    <div className="min-h-0 flex-1 p-4 md:p-6 overflow-y-auto">
       <div className="max-w-7xl mx-auto mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
           <TrendingUp className="h-6 w-6 text-emerald-400" />
@@ -305,7 +305,7 @@ export default function StockTrackerPage() {
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-950/40"
             >
               <Folder className="h-3.5 w-3.5" />
-              Manage Albums
+              Manage Folders
             </Link>
           </div>
         </div>

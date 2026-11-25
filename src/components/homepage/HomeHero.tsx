@@ -3,7 +3,7 @@ import { Wand2, ArrowRight, Sparkles, Folder } from "lucide-react";
 
 export default function HomeHero() {
     return (
-        <section className="relative pt-16 sm:pt-20 pb-14 px-4 sm:px-6 max-w-5xl mx-auto text-center flex flex-col items-center">
+        <section className="relative pt-16 sm:pt-20 pb-14 px-4 sm:px-6 max-w-7xl mx-auto text-center flex flex-col items-center">
             {/* Version & Feature Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#13171e]/90 border border-white/10 backdrop-blur-md mb-8 text-xs text-slate-300 font-medium shadow-sm hover:border-emerald-500/30 transition-all">
                 <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -16,7 +16,7 @@ export default function HomeHero() {
             </div>
 
             {/* Main Headline: Unified Clean Mint Green */}
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white max-w-4xl leading-[1.08] mb-6">
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white max-w-5xl leading-[1.08] mb-6">
                 <span className="bg-gradient-to-r from-emerald-300 via-teal-200 to-emerald-400 bg-clip-text text-transparent drop-shadow-sm">
                     AI Stock Image Metadata Generator
                 </span>
@@ -44,7 +44,7 @@ export default function HomeHero() {
                     className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#13171e] border border-white/10 hover:border-emerald-500/40 hover:bg-[#161a22] text-slate-300 hover:text-emerald-300 font-semibold text-sm transition-all flex items-center justify-center gap-2 group shadow-sm"
                 >
                     <Folder className="w-4 h-4 text-slate-400 group-hover:text-emerald-400 transition-colors" />
-                    <span>View Albums</span>
+                    <span>View Folders</span>
                 </Link>
             </div>
 

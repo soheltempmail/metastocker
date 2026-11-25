@@ -36,15 +36,39 @@ CREATE TABLE IF NOT EXISTS tier_limits (
     "maxRequests" INTEGER NOT NULL DEFAULT 60,
     max_images_per_album INTEGER NOT NULL DEFAULT 100,
     max_albums INTEGER NOT NULL DEFAULT 5,
+    daily_tokens INTEGER NOT NULL DEFAULT 100,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- One-time safe migration for existing databases (must run before INSERT referencing daily_tokens)
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'tier_limits' AND column_name = 'daily_tokens'
+    ) THEN
+        ALTER TABLE tier_limits ADD COLUMN daily_tokens INTEGER NOT NULL DEFAULT 100;
+        UPDATE tier_limits SET daily_tokens = 100 WHERE tier = 'free';
+        UPDATE tier_limits SET daily_tokens = -1 WHERE tier = 'pro';
+    END IF;
+END $$;
+
 -- Seed default tier limits
-INSERT INTO tier_limits (tier, "maxRequests", max_images_per_album, max_albums, updated_at)
+INSERT INTO tier_limits (tier, "maxRequests", max_images_per_album, max_albums, daily_tokens, updated_at)
 VALUES 
-    ('free', 60, 100, 5, NOW()),
-    ('pro', 500, 500, 50, NOW())
+    ('free', 60, 100, 5, 100, NOW()),
+    ('pro', 500, 500, 50, -1, NOW())
 ON CONFLICT (tier) DO NOTHING;
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_tokens_used INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS total_usage INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_tokens_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_ip VARCHAR(128);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS device_id VARCHAR(128);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS consent_status VARCHAR(64);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS device_platform VARCHAR(128);
+UPDATE users SET last_active_at = COALESCE(last_active_at, updated_at, created_at) WHERE last_active_at IS NULL;
 
 -- API Keys stored for user accounts
 CREATE TABLE IF NOT EXISTS api_keys (

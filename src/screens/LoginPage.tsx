@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Loader2, Lock, Mail, Wand2 } from "lucide-react";
+import { ArrowLeft, Loader2, Lock, Mail, User, Wand2 } from "lucide-react";
 import { saveSession, getSession } from "@/lib/auth/session";
-import { supabase } from "@/lib/supabase";
 
 interface AuthResponse {
     token: string;
@@ -14,6 +13,7 @@ interface AuthResponse {
 export default function LoginPage() {
     const navigate = useNavigate();
     const [mode, setMode] = useState<"login" | "register">("login");
+    const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -99,33 +99,74 @@ export default function LoginPage() {
         }
     }, [navigate]);
 
-    const handleGoogleSignIn = async () => {
+    const getOrCreateDeviceId = (): string => {
+        if (typeof window === "undefined") return "";
+        try {
+            let id = window.localStorage.getItem("taggen_device_id") || "";
+            if (!id) {
+                id =
+                    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                        ? crypto.randomUUID()
+                        : `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+                window.localStorage.setItem("taggen_device_id", id);
+            }
+            const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
+            document.cookie = `taggen_device_id=${encodeURIComponent(id)}; Path=/; Max-Age=31536000; SameSite=Lax${secureFlag}`;
+            return id;
+        } catch {
+            return "";
+        }
+    };
+
+    const getDevicePlatform = (): string => {
+        if (typeof navigator === "undefined") return "Standard Web Client";
+        const ua = navigator.userAgent || "";
+        const os = /Windows/i.test(ua)
+            ? "Windows"
+            : /Android/i.test(ua)
+            ? "Android"
+            : /iPhone|iPad/i.test(ua)
+            ? "iOS"
+            : /Mac/i.test(ua)
+            ? "macOS"
+            : /Linux/i.test(ua)
+            ? "Linux"
+            : "Web";
+        const browser = /Edg\//i.test(ua)
+            ? "Edge"
+            : /Chrome\//i.test(ua)
+            ? "Chrome"
+            : /Firefox\//i.test(ua)
+            ? "Firefox"
+            : /Safari\//i.test(ua)
+            ? "Safari"
+            : "Browser";
+        const platform = `${os} • ${browser}`;
+        try {
+            const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
+            document.cookie = `taggen_device_platform=${encodeURIComponent(platform)}; Path=/; Max-Age=31536000; SameSite=Lax${secureFlag}`;
+        } catch {
+            // Ignore
+        }
+        return platform;
+    };
+
+    const handleGoogleSignIn = () => {
         setError(null);
         setIsGoogleLoading(true);
+        getOrCreateDeviceId();
+        getDevicePlatform();
 
-        try {
-            const redirectUri = window.location.origin + "/google-callback";
-            const { error: oauthError } = await supabase.auth.signInWithOAuth({
-                provider: "google",
-                options: {
-                    redirectTo: redirectUri,
-                },
-            });
-            if (oauthError) {
-                console.warn("Supabase OAuth warning, using direct Google OAuth flow:", oauthError);
-                const clientId =
-                    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
-                    "443043717900-7j0sj9pohcj4k1fd6j8p4mo8mo4ug5kr.apps.googleusercontent.com";
-                const scope = encodeURIComponent("openid email profile");
-                const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(
-                    redirectUri
-                )}&response_type=code&scope=${scope}&prompt=select_account`;
-                window.location.href = googleAuthUrl;
-            }
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Google sign in failed.");
-            setIsGoogleLoading(false);
-        }
+        const clientId =
+            process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+            "443043717900-7j0sj9pohcj4k1fd6j8p4mo8mo4ug5kr.apps.googleusercontent.com";
+        const redirectUri = `${window.location.origin}/api/auth/callback/google`;
+        const scope = encodeURIComponent("openid email profile");
+        const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(
+            redirectUri
+        )}&response_type=code&scope=${scope}&prompt=select_account`;
+
+        window.location.href = googleAuthUrl;
     };
 
     const handleSubmit = async (event: React.FormEvent) => {
@@ -134,10 +175,23 @@ export default function LoginPage() {
         setIsSubmitting(true);
 
         try {
+            const deviceId = getOrCreateDeviceId();
+            const devicePlatform = getDevicePlatform();
             const response = await fetch(`/api/auth/${isRegister ? "register" : "login"}`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email: email.trim(), password }),
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(deviceId ? { "X-Device-Id": deviceId } : {}),
+                    "X-Device-Platform": devicePlatform,
+                },
+                body: JSON.stringify({
+                    email: email.trim(),
+                    password,
+                    ...(deviceId ? { device_id: deviceId } : {}),
+                    device_platform: devicePlatform,
+                    consent_status: "Granted",
+                    ...(isRegister && name.trim() ? { name: name.trim() } : {}),
+                }),
             });
 
             const payload = (await response.json().catch(() => null)) as AuthResponse | { error?: string } | null;
@@ -162,6 +216,15 @@ export default function LoginPage() {
     return (
         <div className="flex-1 min-h-0 flex items-center justify-center p-4">
             <div className="w-full max-w-md card-modern p-6 sm:p-8">
+                <button
+                    type="button"
+                    onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/generator"))}
+                    className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors"
+                    title="Go back"
+                >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back</span>
+                </button>
                 <div className="flex items-center gap-3 mb-6">
                     <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-emerald-400 flex items-center justify-center border border-emerald-400/30 shadow-lg shadow-emerald-500/25">
                         <Wand2 className="w-5 h-5 text-slate-950" />
@@ -221,6 +284,23 @@ export default function LoginPage() {
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-3">
+                    {isRegister && (
+                        <label className="block">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Name</span>
+                            <div className="mt-1 flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2 focus-within:border-emerald-500/40">
+                                <User className="w-4 h-4 text-slate-500" />
+                                <input
+                                    type="text"
+                                    autoComplete="name"
+                                    value={name}
+                                    onChange={(event) => setName(event.target.value)}
+                                    placeholder="Your name (optional)"
+                                    className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-600 outline-none"
+                                />
+                            </div>
+                        </label>
+                    )}
+
                     <label className="block">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Email</span>
                         <div className="mt-1 flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2 focus-within:border-emerald-500/40">
@@ -244,11 +324,11 @@ export default function LoginPage() {
                             <input
                                 type="password"
                                 required
-                                minLength={isRegister ? 8 : undefined}
+                                minLength={isRegister ? 6 : undefined}
                                 autoComplete={isRegister ? "new-password" : "current-password"}
                                 value={password}
                                 onChange={(event) => setPassword(event.target.value)}
-                                placeholder={isRegister ? "At least 8 characters" : "Your password"}
+                                placeholder={isRegister ? "At least 6 characters" : "Your password"}
                                 className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-600 outline-none"
                             />
                         </div>

@@ -1,13 +1,27 @@
 use axum::{
     body::Body,
+    extract::Request as AxumRequest,
+    middleware::{self, Next},
+    response::Response as AxumResponse,
     routing::get,
     Router,
 };
-use http::Request as HttpRequest;
+use http::{header, HeaderValue, Request as HttpRequest};
 use std::env;
 use tower::ServiceExt;
 use vercel_runtime::{Error, Request, Response, ResponseBody, run, service_fn};
-use taggen_backend::{auth, db, generator, health, user, AppState};
+use metastocker_backend::{auth, db, generator, health, user, AppState};
+
+async fn default_cache_control(req: AxumRequest, next: Next) -> AxumResponse {
+    let mut res = next.run(req).await;
+    if !res.headers().contains_key(header::CACHE_CONTROL) {
+        res.headers_mut().insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        );
+    }
+    res
+}
 
 fn create_router(state: AppState) -> Router {
     Router::new()
@@ -15,8 +29,9 @@ fn create_router(state: AppState) -> Router {
         .nest("/api/auth", auth::router())
         .nest("/api/generator", generator::router())
         .nest("/api/user", user::router())
-        .nest("/api/keys", taggen_backend::handlers::keys::router())
-        .nest("/api/admin", taggen_backend::handlers::admin::router())
+        .nest("/api/keys", metastocker_backend::handlers::keys::router())
+        .nest("/api/admin", metastocker_backend::handlers::admin::router())
+        .layer(middleware::from_fn(default_cache_control))
         .with_state(state)
 }
 
@@ -66,7 +81,7 @@ async fn main() -> Result<(), Error> {
         let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string());
         let addr = format!("127.0.0.1:{}", port);
         let listener = tokio::net::TcpListener::bind(&addr).await?;
-        println!("🚀 TagGen Rust backend listening locally on http://{}", addr);
+        println!("🚀 MetaStocker Rust backend listening locally on http://{}", addr);
         axum::serve(listener, router).await?;
     }
 
@@ -82,7 +97,7 @@ async fn seed_default_keys(state: &AppState) -> bool {
     if let Ok(key) = std::env::var("GEMINI_API_KEY") {
         if !key.is_empty() {
             let id = uuid::Uuid::new_v4().to_string();
-            let new_key = taggen_backend::ai::ManagedApiKey::new(id.clone(), taggen_backend::ai::ProviderType::Gemini, key, "gemini-default".to_string());
+            let new_key = metastocker_backend::ai::ManagedApiKey::new(id.clone(), metastocker_backend::ai::ProviderType::Gemini, key, "gemini-default".to_string());
             pool.add_or_update(new_key.clone());
             added = true;
         }
@@ -92,7 +107,7 @@ async fn seed_default_keys(state: &AppState) -> bool {
     if let Ok(key) = std::env::var("OPENAI_API_KEY") {
         if !key.is_empty() {
             let id = uuid::Uuid::new_v4().to_string();
-            let new_key = taggen_backend::ai::ManagedApiKey::new(id.clone(), taggen_backend::ai::ProviderType::OpenAI, key, "openai-default".to_string());
+            let new_key = metastocker_backend::ai::ManagedApiKey::new(id.clone(), metastocker_backend::ai::ProviderType::OpenAI, key, "openai-default".to_string());
             pool.add_or_update(new_key.clone());
             added = true;
         }
@@ -102,7 +117,7 @@ async fn seed_default_keys(state: &AppState) -> bool {
     if let Ok(key) = std::env::var("OPENROUTER_API_KEY") {
         if !key.is_empty() {
             let id = uuid::Uuid::new_v4().to_string();
-            let new_key = taggen_backend::ai::ManagedApiKey::new(id.clone(), taggen_backend::ai::ProviderType::OpenRouter, key, "openrouter-default".to_string());
+            let new_key = metastocker_backend::ai::ManagedApiKey::new(id.clone(), metastocker_backend::ai::ProviderType::OpenRouter, key, "openrouter-default".to_string());
             pool.add_or_update(new_key.clone());
             added = true;
         }
@@ -112,7 +127,7 @@ async fn seed_default_keys(state: &AppState) -> bool {
     if let Ok(key) = std::env::var("MISTRAL_API_KEY") {
         if !key.is_empty() {
             let id = uuid::Uuid::new_v4().to_string();
-            let new_key = taggen_backend::ai::ManagedApiKey::new(id.clone(), taggen_backend::ai::ProviderType::Mistral, key, "mistral-default".to_string());
+            let new_key = metastocker_backend::ai::ManagedApiKey::new(id.clone(), metastocker_backend::ai::ProviderType::Mistral, key, "mistral-default".to_string());
             pool.add_or_update(new_key.clone());
             added = true;
         }
@@ -122,7 +137,7 @@ async fn seed_default_keys(state: &AppState) -> bool {
     if let Ok(key) = std::env::var("GROQ_API_KEY") {
         if !key.is_empty() {
             let id = uuid::Uuid::new_v4().to_string();
-            let new_key = taggen_backend::ai::ManagedApiKey::new(id.clone(), taggen_backend::ai::ProviderType::Groq, key, "groq-default".to_string());
+            let new_key = metastocker_backend::ai::ManagedApiKey::new(id.clone(), metastocker_backend::ai::ProviderType::Groq, key, "groq-default".to_string());
             pool.add_or_update(new_key.clone());
             added = true;
         }
