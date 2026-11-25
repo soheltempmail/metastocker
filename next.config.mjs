@@ -12,8 +12,6 @@ const nextConfig = {
     };
     return config;
   },
-  // Turbopack disabled - use webpack explicitly
-  turbopack: {},
   // Image config
   images: {
     domains: [],

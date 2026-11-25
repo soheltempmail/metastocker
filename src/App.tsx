@@ -2,19 +2,19 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import ActionPanel from "@/components/generator/ActionPanel";
 import Navbar from "@/components/navbar/Navbar";
-import HomePage from "@/pages/HomePage";
+import HomePage from "@/screens/HomePage";
 import { saveSession } from "@/lib/auth/session";
 
 // Lazily load pages so the initial bundle remains ultra-lightweight
-const GeneratorPage = lazy(() => import("@/pages/GeneratorPage"));
-const ApiKeysPage = lazy(() => import("@/pages/ApiKeysPage"));
-const LoginPage = lazy(() => import("@/pages/LoginPage"));
-const AlbumsPage = lazy(() => import("@/pages/AlbumsPage"));
-const EventsPage = lazy(() => import("@/pages/EventsPage"));
-const PromptsPage = lazy(() => import("@/pages/PromptsPage"));
-const UpscalerPage = lazy(() => import("@/pages/UpscalerPage"));
-const StockTrackerPage = lazy(() => import("@/pages/StockTrackerPage"));
-const GoogleCallbackPage = lazy(() => import("@/pages/GoogleCallbackPage"));
+const GeneratorPage = lazy(() => import("@/screens/GeneratorPage"));
+const ApiKeysPage = lazy(() => import("@/screens/ApiKeysPage"));
+const LoginPage = lazy(() => import("@/screens/LoginPage"));
+const AlbumsPage = lazy(() => import("@/screens/AlbumsPage"));
+const EventsPage = lazy(() => import("@/screens/EventsPage"));
+const PromptsPage = lazy(() => import("@/screens/PromptsPage"));
+const UpscalerPage = lazy(() => import("@/screens/UpscalerPage"));
+const StockTrackerPage = lazy(() => import("@/screens/StockTrackerPage"));
+const GoogleCallbackPage = lazy(() => import("@/screens/GoogleCallbackPage"));
 
 function PageFallback() {
   return (
