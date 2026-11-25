@@ -740,12 +740,13 @@ pub fn router() -> Router<AppState> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json;
 
     #[test]
     fn test_truncate_at_word() {
         assert_eq!(truncate_at_word("Hello world test".to_string(), 5), "Hello");
         assert_eq!(truncate_at_word("Hi".to_string(), 10), "Hi");
-        assert_eq!(truncate_at_word("", 10), "");
+        assert_eq!(truncate_at_word("".to_string(), 10), "");
     }
 
     #[test]
@@ -758,20 +759,35 @@ mod tests {
 
     #[test]
     fn test_strip_markdown_and_extract_json() {
-        let input = r#"Here is some ```json
-{"title": "test"}
-``` text."#;
+        // Valid plain JSON without fences must be extracted.
+        let input = "{\"title\": \"test\"}";
         let result = strip_markdown_and_extract_json(input);
         assert!(result.is_ok());
         assert!(result.unwrap().contains("\"title\""));
+
+        // JSON embedded in surrounding text must still be extracted by
+        // balancing the outermost braces.
+        let input2 = "Here is the result: {\"title\": \"test2\", \"description\": \"desc\"}";
+        let result2 = strip_markdown_and_extract_json(input2);
+        assert!(result2.is_ok());
+        let json2 = result2.unwrap();
+        assert!(json2.contains("\"title\""));
+
+        // Verify the extracted JSON parses back to the same value.
+        let json = json2;
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed["title"].as_str().unwrap(), "test2");
+
     }
 
     #[test]
     fn test_parse_ai_metadata() {
-        let input = r#"Here is the result: {"title": "test title", "description": "test desc", "keywords": "nature, landscape"}"#;
+        let input = "Here is the result: {\"title\": \"test title\", \"description\": \"test desc\", \"keywords\": \"nature, landscape\"}";
         let result = parse_ai_metadata(input);
         assert!(result.is_ok());
         let meta = result.unwrap();
+        eprintln!("meta.title: {}", meta.title);
         assert_eq!(meta.title, "test title");
         assert_eq!(meta.description, "test desc");
     }

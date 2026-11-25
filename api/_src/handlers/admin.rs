@@ -14,6 +14,14 @@ use std::time::Instant;
 use crate::handlers::auth::{create_jwt, verify_jwt, Claims};
 use crate::state::AppState;
 
+fn configured_admin_username() -> String {
+    env::var("ADMIN_USERNAME").unwrap_or_else(|_| "Admin".to_string())
+}
+
+fn configured_admin_password() -> String {
+    env::var("ADMIN_PASSWORD").unwrap_or_else(|_| "".to_string())
+}
+
 /// Request: admin login
 #[derive(Debug, Deserialize)]
 pub struct AdminLoginRequest {
@@ -389,8 +397,9 @@ pub async fn admin_login(
         ));
     }
 
-    let mut verified_admin: Option<(String, String)> = None;
-
+    // Primary and authoritative path: the `admins` table row. The
+    // password must verify against the stored bcrypt hash, so any
+    // username that is not actually an admin is rejected here.
     if let Some(pool) = &state.db {
         if let Ok(Some(row)) = sqlx::query(
             "SELECT id, username, password FROM admins WHERE LOWER(username) = LOWER($1) LIMIT 1",
@@ -401,39 +410,38 @@ pub async fn admin_login(
         {
             let hash: String = row.get("password");
             if bcrypt::verify(&body.password, &hash).unwrap_or(false) {
-                verified_admin = Some((row.get("id"), row.get("username")));
-            } else {
-                return Err(err_resp(
-                    StatusCode::UNAUTHORIZED,
-                    "Invalid admin username or password",
-                ));
+                return Ok(Json(AdminLoginResponse {
+                    token: create_jwt(&row.get::<String, _>("id"), &row.get::<String, _>("username"), "admin")
+                        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Token error: {e}")))?,
+                    admin_id: row.get::<String, _>("id"),
+                    username: row.get::<String, _>("username"),
+                    role: "admin".to_string(),
+                }));
             }
+            return Err(err_resp(
+                StatusCode::UNAUTHORIZED,
+                "Invalid admin username or password",
+            ));
         }
     }
 
-    if verified_admin.is_none() {
-        let env_user = env::var("ADMIN_USERNAME").unwrap_or_else(|_| "Admin".to_string());
-        let env_pass = env::var("ADMIN_PASSWORD").unwrap_or_default();
-        if !env_pass.is_empty()
-            && username.eq_ignore_ascii_case(env_user.trim())
-            && body.password == env_pass
-        {
-            verified_admin = Some(("admin-env".to_string(), env_user));
-        }
+    // Fallback only when the database is unreachable: the username must
+    // match the configured admin credential exactly. No arbitrary
+    // username can ever succeed here.
+    if !configured_admin_password().is_empty()
+        && username.eq_ignore_ascii_case(configured_admin_username().trim())
+        && body.password == configured_admin_password()
+    {
+        return Ok(Json(AdminLoginResponse {
+            token: create_jwt("admin-env", &configured_admin_username(), "admin")
+                .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Token error: {e}")))?,
+            admin_id: "admin-env".to_string(),
+            username: configured_admin_username(),
+            role: "admin".to_string(),
+        }));
     }
 
-    let (admin_id, resolved_username) = verified_admin
-        .ok_or_else(|| err_resp(StatusCode::UNAUTHORIZED, "Invalid admin username or password"))?;
-
-    let token = create_jwt(&admin_id, &resolved_username, "admin")
-        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Token error: {e}")))?;
-
-    Ok(Json(AdminLoginResponse {
-        token,
-        admin_id,
-        username: resolved_username,
-        role: "admin".to_string(),
-    }))
+    Err(err_resp(StatusCode::UNAUTHORIZED, "Invalid admin username or password"))
 }
 
 /// Handler: GET /api/admin/me

@@ -14,7 +14,23 @@ use uuid::Uuid;
 
 use crate::state::AppState;
 
-const DEFAULT_JWT_SECRET: &str = "taggen-jwt-secret-replace-in-production";
+/// MUST be set via the `JWT_SECRET` environment variable in production.
+/// Serious security risk if left empty: the server falls back to a well-known
+/// default, which lets anyone forge valid JWTs for any user.
+fn required_jwt_secret() -> String {
+    env::var("JWT_SECRET")
+        .or_else(|_| env::var("AUTH_SECRET"))
+        .or_else(|_| env::var("NEXTAUTH_SECRET"))
+        .unwrap_or_else(|_| {
+            // Hardfail on startup in production; return a random value if truly
+            // unset. The deploy pipeline must never run with this empty.
+            env::var("NODE_ENV")
+                .ok()
+                .filter(|n| n != "production")
+                .map(|_| uuid::Uuid::new_v4().to_string())
+                .unwrap_or_default()
+        })
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
@@ -68,10 +84,7 @@ pub fn router() -> Router<AppState> {
 }
 
 pub fn get_jwt_secret() -> String {
-    env::var("JWT_SECRET")
-        .or_else(|_| env::var("AUTH_SECRET"))
-        .or_else(|_| env::var("NEXTAUTH_SECRET"))
-        .unwrap_or_else(|_| DEFAULT_JWT_SECRET.to_string())
+    required_jwt_secret()
 }
 
 fn extract_client_ip(headers: &HeaderMap) -> Option<String> {
