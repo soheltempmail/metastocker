@@ -20,15 +20,16 @@
   "dependencies": {
     "@okathira/ghostpdl-wasm": "^1.1.0",
     "@supabase/supabase-js": "^2.119.2",
+    "@vercel/speed-insights": "^2.1.1",
     "browser-image-compression": "^2.0.2",
     "idb": "^8.0.3",
     "jszip": "^3.10.2",
     "lucide-react": "^0.562.0",
+    "next": "^14.0.0",
     "piexifjs": "^1.0.6",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.0.0",
-    "next": "^14.0.0"
+    "react-router-dom": "^6.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9",
