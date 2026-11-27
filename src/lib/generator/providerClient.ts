@@ -186,7 +186,7 @@ async function prepareAssetPayload(
         }
     } else {
         // Standard photographic image (JPEG, WebP)
-        // Uses client-side Rust WASM Lanczos3 downsampler for high-fidelity microstock textures
+        // Uses the client-side Lanczos3 downsampler for high-fidelity microstock textures
         try {
             const wasmResampled = await resampleImageBlobForAI(sourceBlob, 1024, 0.85);
             preparedBlobs = [wasmResampled];

@@ -33,9 +33,4 @@ dev-err.log
 dev-out.log
 .aider*
 
-# rust build artifacts
-/api/target/
-/rust-backend/target/
-/target/
-
 .shot-tmp/

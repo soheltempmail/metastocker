@@ -19,6 +19,7 @@ import {
     createPngThumbnailDataUrl,
     createVectorThumbnail,
     convertVectorToJpeg,
+    rasterizeSvgToJpeg,
     extractVideoFrame,
     isVectorFile,
     isGhostscriptLoaded,
@@ -215,6 +216,14 @@ export default function GeneratorPage() {
                                 } else if (original) {
                                     if (base.type === "video") {
                                         base.preview = trackObjectUrl(URL.createObjectURL(original));
+                                    } else if (base.fileName.toLowerCase().endsWith(".svg")) {
+                                        const rasterized = await rasterizeSvgToJpeg(original, 1024, 0.85);
+                                        if (rasterized) {
+                                            base.thumbnail = rasterized;
+                                            base.preview = trackObjectUrl(URL.createObjectURL(rasterized));
+                                        } else {
+                                            base.preview = createVectorThumbnail(base.fileName);
+                                        }
                                     } else if (isVectorFile(base.fileName)) {
                                         base.preview = createVectorThumbnail(base.fileName);
                                     } else {
@@ -359,8 +368,19 @@ export default function GeneratorPage() {
             let completedCount = 0;
 
             const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-            const updateStage = (stage: UploadStage, currentFileName?: string) => {
+            // Hold each stage on screen long enough to read. Only the first file of a
+            // batch is paced, so uploading hundreds of files stays fast.
+            const STAGE_DWELL_MS = 350;
+            let stageShownAt = 0;
+            let dwellStages = true;
+            const updateStage = async (stage: UploadStage, currentFileName?: string) => {
+                if (dwellStages && stageShownAt > 0) {
+                    const remaining = STAGE_DWELL_MS - (Date.now() - stageShownAt);
+                    if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+                }
+                stageShownAt = Date.now();
                 setUploadProgress((prev) => (prev ? { ...prev, stage, currentFileName } : prev));
+                await tick();
             };
 
             setUploadProgress({
@@ -371,8 +391,10 @@ export default function GeneratorPage() {
                 results: [],
             });
             await tick();
+            stageShownAt = Date.now();
 
             for (const file of incoming) {
+                dwellStages = completedCount === 0;
                 const id = crypto.randomUUID();
                 const isVideo = file.type.startsWith("video/");
                 const isSvg = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
@@ -387,14 +409,12 @@ export default function GeneratorPage() {
 
                 const result: UploadResult = { name: file.name, hasMetadata: false };
 
-                updateStage("uploading", file.name);
-                await tick();
+                await updateStage("uploading", file.name);
 
                 // Ghostscript and the vector converter only start up here, once a file
                 // that needs them has actually been uploaded.
                 let convertedVector: Blob | null = null;
-                updateStage("converting", file.name);
-                await tick();
+                await updateStage("converting", file.name);
                 if (isVector) {
                     try {
                         if (!isGhostscriptLoaded()) {
@@ -406,8 +426,7 @@ export default function GeneratorPage() {
                     }
                 }
 
-                updateStage("compressing", file.name);
-                await tick();
+                await updateStage("compressing", file.name);
 
                 try {
                     if (isVideo) {
@@ -421,7 +440,16 @@ export default function GeneratorPage() {
                             preview = createVectorThumbnail(file.name);
                         }
                     } else if (isSvg) {
-                        preview = trackObjectUrl(URL.createObjectURL(file));
+                        // SVG cannot be sent to vision providers as-is: rasterize it to a
+                        // JPEG thumbnail (flattened onto white). The grid keeps showing the
+                        // SVG badge from the file name, and the original file is what gets
+                        // stored, downloaded and exported.
+                        thumbnail = (await rasterizeSvgToJpeg(file, 1024, 0.85)) ?? undefined;
+                        if (thumbnail) {
+                            preview = await createThumbnailDataUrl(thumbnail, 300);
+                        } else {
+                            preview = trackObjectUrl(URL.createObjectURL(file));
+                        }
                     } else if (isPng) {
                         thumbnail = await createThumbnail(file, 300);
                         preview = await createPngThumbnailDataUrl(file);
@@ -436,8 +464,7 @@ export default function GeneratorPage() {
 
                 // EXIF is only checked now, as part of the upload. A hit in the browser
                 // cache avoids re-reading (and re-parsing) the file entirely.
-                updateStage("checking-exif", file.name);
-                await tick();
+                await updateStage("checking-exif", file.name);
                 const isJpeg =
                     !isVideo &&
                     !isVector &&

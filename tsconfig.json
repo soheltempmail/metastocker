@@ -31,7 +31,7 @@
   "exclude": [
     "node_modules",
     "dist",
-    "api/target",
-    "rust-backend/target"
+    "rust-backend/target",
+    "taggen"
   ]
 }

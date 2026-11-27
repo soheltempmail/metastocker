@@ -419,6 +419,33 @@ export const rasterizeToJpeg = (source: Blob, maxWidth = 1200, quality = 0.85): 
     });
 };
 
+// Rasterize an SVG to JPEG for grid previews and vision providers. SVGs that
+// declare only a viewBox often rasterize at 0x0, so derive width/height from it
+// before drawing; transparency is flattened onto white by rasterizeToJpeg.
+export const rasterizeSvgToJpeg = async (source: Blob, maxWidth = 1024, quality = 0.85): Promise<Blob | null> => {
+    try {
+        const text = await source.text();
+        const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+        const svg = doc.documentElement;
+        if (svg && svg.tagName.toLowerCase() === "svg") {
+            const viewBox = svg.getAttribute("viewBox");
+            const parts = viewBox ? viewBox.split(/[\s,]+/).map(Number) : [];
+            if (!svg.getAttribute("width") && parts.length === 4 && parts[2] > 0) {
+                svg.setAttribute("width", String(parts[2]));
+            }
+            if (!svg.getAttribute("height") && parts.length === 4 && parts[3] > 0) {
+                svg.setAttribute("height", String(parts[3]));
+            }
+            const normalized = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+            const result = await rasterizeToJpeg(normalized, maxWidth, quality);
+            if (result) return result;
+        }
+    } catch {
+        // Fall back to rasterizing the original blob below.
+    }
+    return rasterizeToJpeg(source, maxWidth, quality);
+};
+
 // Convert EPS/AI to a JPEG preview. Fast path: a raster preview embedded in the
 // file (some EPS/AI carry one) drawn to JPEG locally. Otherwise the PostScript/PDF
 // is rendered with WebAssembly Ghostscript. Both paths run entirely in the

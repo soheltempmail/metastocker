@@ -2,18 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "npm run build",
-  "functions": {
-    "api/main.rs": {
-      "maxDuration": 30,
-      "memory": 1024
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/main"
-    }
-  ],
   "headers": [
     {
       "source": "/_next/static/(.*)",
@@ -53,19 +41,6 @@
     {
       "source": "/ghostscript/(.*)",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
-        }
-      ]
-    },
-    {
-      "source": "/rust-wasm.wasm",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/wasm"
-        },
         {
           "key": "Cache-Control",
           "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
