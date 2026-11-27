@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import AppLink from "@/components/ui/AppLink";
 import { ArrowRight } from "lucide-react";
 
 export default function HomeFooterCta() {
@@ -14,14 +14,14 @@ export default function HomeFooterCta() {
                 <p className="text-sm sm:text-base text-slate-400 max-w-xl mb-8 leading-relaxed">
                     Start generating commercial metadata with your own API keys. 100% private, free, and runs entirely in your browser.
                 </p>
-                <Link
+                <AppLink
                     id="footer-launch-generator-btn"
                     to="/generator"
                     className="px-8 py-4 bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 rounded-xl font-extrabold text-sm shadow-xl shadow-emerald-500/25 hover:shadow-emerald-400/40 hover:scale-[1.02] active:scale-[0.98] border border-emerald-300/50 transition-all flex items-center gap-2.5 group"
                 >
                     <span>Open Generator Workspace</span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-slate-950" />
-                </Link>
+                </AppLink>
             </div>
         </section>
     );

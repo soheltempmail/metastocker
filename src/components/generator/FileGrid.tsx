@@ -25,6 +25,8 @@ interface FileGridProps {
     processingFileId?: string | null;
     /** Hide the per-tile button entirely, e.g. while a batch run owns the key queue. */
     showGenerateButton?: boolean;
+    /** Number of configured API keys across all providers. Disables per-tile generate when 0. */
+    apiKeyCount?: number;
     gridSize?: GridSize;
     settings?: GeneratorSettings;
     activeModelName?: string;
@@ -105,6 +107,7 @@ export function FileGrid({
     generatingFileId = null,
     processingFileId = null,
     showGenerateButton = true,
+    apiKeyCount = 0,
     gridSize = 'medium',
     settings,
     activeModelName,
@@ -237,9 +240,10 @@ export function FileGrid({
                                             e.stopPropagation();
                                             onGenerateFile(file.id);
                                         }}
-                                        title={isComplete ? "Regenerate metadata for this file" : "Generate metadata for this file"}
-                                        aria-label={isComplete ? "Regenerate metadata for this file" : "Generate metadata for this file"}
-                                        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex max-w-[92%] items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold leading-none text-white bg-slate-900/90 backdrop-blur-md border border-white/15 shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 hover:bg-emerald-400 hover:border-emerald-300 hover:text-slate-950 hover:font-bold"
+                                        disabled={apiKeyCount === 0}
+                                        title={apiKeyCount === 0 ? "Add an API key before generating" : isComplete ? "Regenerate metadata for this file" : "Generate metadata for this file"}
+                                        aria-label={apiKeyCount === 0 ? "Add an API key before generating" : isComplete ? "Regenerate metadata for this file" : "Generate metadata for this file"}
+                                        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex max-w-[92%] items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold leading-none text-white bg-slate-900/90 backdrop-blur-md border border-white/15 shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 hover:bg-emerald-400 hover:border-emerald-300 hover:text-slate-950 hover:font-bold disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         {isComplete ? (
                                             <>

@@ -8,6 +8,8 @@ interface AuthResponse {
     user_id: string;
     email: string;
     tier: string;
+    last_name?: string | null;
+    image?: string | null;
 }
 
 export default function LoginPage() {
@@ -52,7 +54,9 @@ export default function LoginPage() {
                 user: {
                     id: userId || `google-${Date.now()}`,
                     email: email || "user@google.com",
-                    tier: "free",
+                    tier: searchParams.get("tier") || "free",
+                    lastName: searchParams.get("last_name") || undefined,
+                    image: searchParams.get("image") || undefined,
                 },
             });
             window.history.replaceState(null, "", window.location.pathname);
@@ -81,6 +85,8 @@ export default function LoginPage() {
                                     id: userInfo.sub || `google-${Date.now()}`,
                                     email: userInfo.email,
                                     tier: "free",
+                                    lastName: userInfo.family_name || undefined,
+                                    image: userInfo.picture || undefined,
                                 },
                             });
                             navigate("/generator", { replace: true });
@@ -203,7 +209,13 @@ export default function LoginPage() {
 
             saveSession({
                 token: payload.token,
-                user: { id: payload.user_id, email: payload.email, tier: payload.tier },
+                user: {
+                    id: payload.user_id,
+                    email: payload.email,
+                    tier: payload.tier,
+                    lastName: payload.last_name || undefined,
+                    image: payload.image || undefined,
+                },
             });
             navigate("/generator", { replace: true });
         } catch (err) {

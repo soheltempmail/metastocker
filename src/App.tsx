@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from
 import ActionPanel from "@/components/generator/ActionPanel";
 import Navbar from "@/components/navbar/Navbar";
 import AmbientGlows from "@/components/layout/AmbientGlows";
+import NotFoundContent from "@/components/ui/NotFoundContent";
 import HomePage from "@/screens/HomePage";
 import { saveSession } from "@/lib/auth/session";
 
@@ -49,9 +50,11 @@ function AppLayout() {
       const email = params.get("email") || "";
       const userId = params.get("user_id") || `user-${Date.now()}`;
       const tier = params.get("tier") || "free";
+      const lastName = params.get("last_name") || undefined;
+      const image = params.get("image") || undefined;
       saveSession({
         token,
-        user: { id: userId, email, tier },
+        user: { id: userId, email, tier, lastName, image },
       });
       navigate("/generator", { replace: true });
     }
@@ -89,7 +92,8 @@ function AppLayout() {
               <Route path="/generator" element={<GeneratorPage />} />
               <Route path="/generator/api" element={<ApiKeysPage />} />
               <Route path="/generator/api/:providerId" element={<ApiKeysPage />} />
-              <Route path="/albums" element={<AlbumsPage />} />
+              <Route path="/folder" element={<AlbumsPage />} />
+              <Route path="/albums" element={<Navigate to="/folder" replace />} />
               <Route path="/events" element={<EventsPage />} />
               <Route path="/prompts" element={<PromptsPage />} />
               <Route path="/upscaler" element={<UpscalerPage />} />
@@ -100,6 +104,7 @@ function AppLayout() {
               <Route path="/support" element={<SupportPage />} />
               <Route path="/google-callback" element={<GoogleCallbackPage />} />
               <Route path="/api/auth/callback/google" element={<GoogleCallbackPage />} />
+              <Route path="*" element={<NotFoundContent />} />
             </Routes>
           </Suspense>
           </div>

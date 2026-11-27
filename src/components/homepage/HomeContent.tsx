@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import AppLink from "@/components/ui/AppLink";
 import { LifeBuoy } from "lucide-react";
 import HomeHero from "./HomeHero";
 import HomeActions from "./HomeActions";
@@ -34,25 +34,25 @@ export default function HomeContent() {
                 <div className="flex items-center gap-4">
                     <span>© {new Date().getFullYear()} Meta Stocker</span>
                     <span className="text-slate-700">·</span>
-                    <Link to="/generator" className="hover:text-emerald-300 transition-colors">
+                    <AppLink to="/generator" className="hover:text-emerald-300 transition-colors">
                         Generator
-                    </Link>
+                    </AppLink>
                     <span className="text-slate-700">·</span>
-                    <Link to="/albums" className="hover:text-emerald-300 transition-colors">
+                    <AppLink to="/folder" className="hover:text-emerald-300 transition-colors">
                         Folders
-                    </Link>
+                    </AppLink>
                     <span className="text-slate-700">·</span>
-                    <Link to="/events" className="hover:text-emerald-300 transition-colors">
+                    <AppLink to="/events" className="hover:text-emerald-300 transition-colors">
                         Events
-                    </Link>
+                    </AppLink>
                 </div>
-                <Link
+                <AppLink
                     to="/support"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 hover:border-emerald-400/50 hover:shadow-[0_0_16px_rgba(16,185,129,0.25)] transition-all"
                 >
                     <LifeBuoy className="w-3.5 h-3.5" />
                     <span>Support</span>
-                </Link>
+                </AppLink>
             </footer>
         </div>
     );

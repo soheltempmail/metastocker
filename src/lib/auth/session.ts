@@ -4,6 +4,8 @@ export interface UserSession {
   id: string;
   email: string;
   tier: string;
+  lastName?: string;
+  image?: string;
 }
 
 export interface AuthSession {
@@ -68,24 +70,33 @@ export function saveSessionToLocalStorage(session: AuthSession): void {
   safeLocalStorage()?.setItem(STORAGE_KEY, JSON.stringify(session));
 }
 
+// Synchronously read session cookie on the client using exact cookie-name matching
+function readSessionCookieSync(): AuthSession | null {
+  if (!isClient()) return null;
+  const prefix = `${COOKIE_NAME}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith(prefix)) continue;
+    const rawValue = trimmed.slice(prefix.length);
+    if (!rawValue) return null;
+    try {
+      const parsed = JSON.parse(decodeURIComponent(rawValue)) as AuthSession;
+      if (parsed?.token && parsed?.user) {
+        cachedSession = parsed;
+        isCacheLoaded = true;
+        return parsed;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 // Get session from cookie (server-side or client-side)
 async function getSessionFromCookie(): Promise<AuthSession | null> {
   if (isClient()) {
-    const match = document.cookie.match(new RegExp(`${COOKIE_NAME}=([^;]+)`));
-    if (match) {
-      try {
-        const decoded = decodeURIComponent(match[1]);
-        const parsed = JSON.parse(decoded) as AuthSession;
-        if (parsed?.token && parsed?.user) {
-          cachedSession = parsed;
-          isCacheLoaded = true;
-          return parsed;
-        }
-      } catch {
-        return null;
-      }
-    }
-    return null;
+    return readSessionCookieSync();
   }
 
   // On server, dynamically use next/headers if present
@@ -113,29 +124,35 @@ export async function getSession(): Promise<AuthSession | null> {
     return cachedSession;
   }
 
-  // 2. Try cookie (works across subdomains and server components)
+  // 2. Try cookie (persists across browser restarts, tabs, and subdomains)
   const cookieSession = await getSessionFromCookie();
   if (cookieSession?.token) {
     cachedSession = cookieSession;
     isCacheLoaded = true;
+    saveSessionToLocalStorage(cookieSession);
     return cookieSession;
   }
 
-  // 3. Fall back to localStorage (client-side)
+  // 3. Fall back to localStorage (client-side) and mirror back into cookie
   const localSession = getSessionFromLocalStorage();
   if (localSession?.token) {
     cachedSession = localSession;
     isCacheLoaded = true;
+    if (isClient()) {
+      const secureFlag = isSecureConnection() ? "; Secure" : "";
+      const cookieValue = encodeURIComponent(JSON.stringify(localSession));
+      document.cookie = `${COOKIE_NAME}=${cookieValue}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax${secureFlag}`;
+    }
     return localSession;
   }
 
   return null;
 }
 
-// Synchronously get cached session without awaiting
+// Synchronously get cached session without awaiting (checks cookie first, then localStorage)
 export function getCachedSession(): AuthSession | null {
   if (!isCacheLoaded) {
-    return getSessionFromLocalStorage();
+    return readSessionCookieSync() ?? getSessionFromLocalStorage();
   }
   return cachedSession;
 }
@@ -201,6 +218,9 @@ export async function clearSession(): Promise<void> {
     const secureFlag = isSecureConnection() ? "; Secure" : "";
     document.cookie = `${COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
     safeLocalStorage()?.removeItem(STORAGE_KEY);
+    void fetch("/api/auth/logout", { method: "POST" }).catch(() => {
+      // Ignore network errors during logout cleanup
+    });
     try {
       window.dispatchEvent(new Event("taggen-auth-change"));
     } catch {
@@ -217,11 +237,13 @@ export async function clearSession(): Promise<void> {
   }
 }
 
-// React Hook that subscribes to session updates with immediate memory read
+// React Hook that subscribes to session updates (hydration-safe: starts null on SSR/first paint, then syncs in useEffect)
 export function useSession(): AuthSession | null {
-  const [session, setSession] = React.useState<AuthSession | null>(() => getCachedSession());
+  const [session, setSession] = React.useState<AuthSession | null>(null);
 
   React.useEffect(() => {
+    const sync = getCachedSession();
+    if (sync) setSession(sync);
     getSession().then(setSession);
   }, []);
 

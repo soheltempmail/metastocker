@@ -61,7 +61,7 @@ import {
 
 const DEFAULT_SETTINGS: GeneratorSettings = {
     useMetadataContext: false,
-    useMultiFrames: false,
+    useMultiFrames: true,
     use4FrameGrid: false,
     singleWordKeywords: true,
     titleLimit: 100,
@@ -112,9 +112,6 @@ export default function GeneratorPage() {
     const session = useSession();
     const tokenUserId = session?.user?.id || "guest";
     const tokenTier = session?.user?.tier || "free";
-    const [tokenQuota, setTokenQuota] = useState<TokenQuotaState>(() =>
-        getLocalTokenQuota(tokenUserId, tokenTier)
-    );
 
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const objectUrlsRef = useRef<Set<string>>(new Set());
@@ -146,14 +143,11 @@ export default function GeneratorPage() {
     }, []);
 
     useEffect(() => {
-        setTokenQuota(getLocalTokenQuota(tokenUserId, tokenTier));
-        void syncTokenQuotaJwt(tokenUserId, tokenTier, session?.token).then(setTokenQuota);
+        void syncTokenQuotaJwt(tokenUserId, tokenTier, session?.token);
     }, [session?.token, tokenTier, tokenUserId]);
 
     const consumeOneToken = useCallback(async (): Promise<TokenQuotaState> => {
-        const updated = await consumeJwtToken(tokenUserId, tokenTier, session?.token, 1);
-        setTokenQuota(updated);
-        return updated;
+        return consumeJwtToken(tokenUserId, tokenTier, session?.token, 1);
     }, [session?.token, tokenTier, tokenUserId]);
 
     const providerStats = useMemo(() => getProviderStats(providers), [providers]);
@@ -947,31 +941,12 @@ export default function GeneratorPage() {
     );
 
     const gridFilterControls = (
-        <div className="flex items-center gap-2">
-            <div
-                className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 backdrop-blur-sm ${
-                    tokenQuota.is_unlimited
-                        ? "border-amber-400/30 bg-amber-950/60 text-amber-200"
-                        : tokenQuota.remaining > 0
-                        ? "border-emerald-400/30 bg-emerald-950/60 text-emerald-200"
-                        : "border-rose-400/30 bg-rose-950/60 text-rose-200"
-                }`}
-                title="Daily AI provider generation tokens (signed JWT in cookie & localStorage)"
-            >
-                <span>Tokens:</span>
-                <span>
-                    {tokenQuota.is_unlimited
-                        ? "Unlimited"
-                        : `${tokenQuota.remaining}/${tokenQuota.daily_limit}`}
-                </span>
-            </div>
-            <ColorFilterDropdown
-                value={colorFilter}
-                onChange={setColorFilter}
-                counts={filterCounts}
-                dropdownPosition="bottom"
-            />
-        </div>
+        <ColorFilterDropdown
+            value={colorFilter}
+            onChange={setColorFilter}
+            counts={filterCounts}
+            dropdownPosition="bottom"
+        />
     );
 
     return (
@@ -1087,6 +1062,7 @@ export default function GeneratorPage() {
                                     generatingFileId={singleGeneratingId}
                                     processingFileId={isGenerating ? (files.find((f) => f.fileName === currentFileName || f.originalName === currentFileName)?.id ?? null) : null}
                                     showGenerateButton={!isGenerating}
+                                    apiKeyCount={providerStats.totalKeys}
                                     gridSize={gridSize}
                                     settings={settings}
                                     topLeftControls={gridSizeControl}
@@ -1108,7 +1084,9 @@ export default function GeneratorPage() {
                                         <button
                                             type="button"
                                             onClick={() => setIsConfirmOpen(true)}
+                                            disabled={files.length === 0 || providerStats.totalKeys === 0}
                                             className="flex-1 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-3 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/25 border border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-60 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-1.5"
+                                            title={files.length === 0 ? "Upload files before generating" : providerStats.totalKeys === 0 ? "Add at least one API key to generate" : "Generate metadata for all files"}
                                         >
                                             <Sparkles className="w-3.5 h-3.5" />
                                             <span>Generate All</span>

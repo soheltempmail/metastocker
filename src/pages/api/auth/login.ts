@@ -5,6 +5,8 @@ import {
   extractClientIp,
   extractDeviceId,
   extractDevicePlatform,
+  setSessionCookies,
+  splitName,
   toMs,
 } from "@/lib/server/auth";
 import { getDb, nowIso } from "@/lib/server/supabaseAdmin";
@@ -22,6 +24,9 @@ interface LoginRow {
   email: string | null;
   password: string | null;
   tier: string | null;
+  name: string | null;
+  last_name: string | null;
+  image: string | null;
   is_blocked: boolean | null;
   block_reason: string | null;
   blocked_until: string | null;
@@ -44,7 +49,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (db) {
     const { data, error } = await db
       .from("users")
-      .select("id, email, password, tier, is_blocked, block_reason, blocked_until")
+      .select("id, email, password, tier, name, last_name, image, is_blocked, block_reason, blocked_until")
       .eq("email", email)
       .limit(1)
       .maybeSingle();
@@ -96,20 +101,40 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const resolvedEmail = user.email || email;
     const tier = user.tier || "free";
+    const lastName = user.last_name?.trim() || splitName(user.name)[1] || null;
+    const token = createAuthToken(user.id, resolvedEmail, tier);
+
+    setSessionCookies(req, res, {
+      token,
+      user: {
+        id: user.id,
+        email: resolvedEmail,
+        tier,
+        ...(lastName ? { lastName } : {}),
+        ...(user.image ? { image: user.image } : {}),
+      },
+    });
 
     return res.status(200).json({
-      token: createAuthToken(user.id, resolvedEmail, tier),
+      token,
       user_id: user.id,
       email: resolvedEmail,
       tier,
+      last_name: lastName,
+      image: user.image || null,
     });
   }
 
   // Offline fallback (no database configured): keep local development usable.
   const userId = "offline-user-id";
   const tier = "free";
+  const token = createAuthToken(userId, email, tier);
+  setSessionCookies(req, res, {
+    token,
+    user: { id: userId, email, tier },
+  });
   return res.status(200).json({
-    token: createAuthToken(userId, email, tier),
+    token,
     user_id: userId,
     email,
     tier,

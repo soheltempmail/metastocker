@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import AppLink from "@/components/ui/AppLink";
 import { Wand2, ArrowRight, Sparkles, Folder } from "lucide-react";
 
 export default function HomeHero() {
@@ -29,7 +29,7 @@ export default function HomeHero() {
 
             {/* Action Buttons: Mint Green Primary Launch Engine + Clean Charcoal Secondary */}
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto mb-12">
-                <Link
+                <AppLink
                     id="hero-launch-generator-btn"
                     to="/generator"
                     className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 rounded-xl font-extrabold text-sm shadow-xl shadow-emerald-500/25 hover:shadow-emerald-400/40 hover:scale-[1.02] active:scale-[0.98] border border-emerald-300/50 transition-all flex items-center justify-center gap-2.5 group"
@@ -37,15 +37,15 @@ export default function HomeHero() {
                     <Wand2 className="w-4 h-4 group-hover:rotate-12 transition-transform text-slate-950" />
                     <span>Launch Generator</span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-slate-950" />
-                </Link>
+                </AppLink>
 
-                <Link
-                    to="/albums"
+                <AppLink
+                    to="/folder"
                     className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#13171e] border border-white/10 hover:border-emerald-500/40 hover:bg-[#161a22] text-slate-300 hover:text-emerald-300 font-semibold text-sm transition-all flex items-center justify-center gap-2 group shadow-sm"
                 >
                     <Folder className="w-4 h-4 text-slate-400 group-hover:text-emerald-400 transition-colors" />
                     <span>View Folders</span>
-                </Link>
+                </AppLink>
             </div>
 
             {/* Supported Formats Strip: Clean Charcoal Badges */}

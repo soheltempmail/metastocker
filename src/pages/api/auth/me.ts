@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getClaims } from "@/lib/server/auth";
+import { getClaims, splitName } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/supabaseAdmin";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -17,17 +17,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (db) {
     const { data } = await db
       .from("users")
-      .select("email, tier")
+      .select("email, tier, name, last_name, image")
       .eq("id", claims.sub)
       .limit(1)
       .maybeSingle();
 
     if (data) {
-      const row = data as { email: string | null; tier: string | null };
+      const row = data as {
+        email: string | null;
+        tier: string | null;
+        name: string | null;
+        last_name: string | null;
+        image: string | null;
+      };
+      const lastName = row.last_name?.trim() || splitName(row.name)[1] || null;
       return res.status(200).json({
         sub: claims.sub,
         email: row.email || claims.email,
         tier: row.tier || claims.tier,
+        last_name: lastName,
+        image: row.image || null,
         exp: claims.exp,
       });
     }

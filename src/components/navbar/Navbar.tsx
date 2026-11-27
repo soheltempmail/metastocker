@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useInRouterContext, useLocation } from "react-router-dom";
+import AppLink from "@/components/ui/AppLink";
 import AccountMenu from "./AccountMenu";
 import { useSession } from "@/lib/auth/session";
 import { fileRepository } from "@/lib/storage";
@@ -9,8 +10,44 @@ import {
   Wand2,
 } from "lucide-react";
 
-export default function Navbar() {
+interface NavLinkItem {
+  label: string;
+  href: string;
+  icon: typeof Sparkles;
+}
+
+function RouterNavLinks({ navLinks }: { navLinks: NavLinkItem[] }) {
   const { pathname } = useLocation();
+  return <NavLinksList navLinks={navLinks} pathname={pathname} />;
+}
+
+function NavLinksList({ navLinks, pathname }: { navLinks: NavLinkItem[]; pathname: string }) {
+  return (
+    <nav className="flex items-center justify-center gap-1 sm:gap-2 shrink-0">
+      {navLinks.map((link) => {
+        const Icon = link.icon;
+        const isActive = pathname === link.href;
+        return (
+          <AppLink
+            key={link.href}
+            to={link.href}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              isActive
+                ? "bg-emerald-500/15 text-emerald-300 shadow-sm border border-emerald-500/30"
+                : "text-slate-400 hover:bg-white/[0.05] hover:text-white border border-transparent"
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            <span>{link.label}</span>
+          </AppLink>
+        );
+      })}
+    </nav>
+  );
+}
+
+export default function Navbar() {
+  const inRouter = useInRouterContext();
   const session = useSession();
   const [hasUploads, setHasUploads] = useState(false);
   const isDark = typeof window !== "undefined" ? localStorage.getItem("theme") !== "light" : true;
@@ -52,10 +89,10 @@ export default function Navbar() {
     };
   }, []);
 
-  // Albums are account-bound, so the link stays hidden until the user signs in.
+  // Folders are account-bound, so the link stays hidden until the user signs in.
   const navLinks = [
     ...(!hasUploads ? [{ label: "Generator", href: "/generator", icon: Sparkles }] : []),
-    ...(session ? [{ label: "Folder", href: "/albums", icon: Folder }] : []),
+    ...(session ? [{ label: "Folder", href: "/folder", icon: Folder }] : []),
   ];
 
   return (
@@ -64,7 +101,7 @@ export default function Navbar() {
         <div className="h-14 sm:h-16 flex items-center justify-between gap-4">
           {/* Left Side: Logo & Brand */}
           <div className="flex-1 flex items-center justify-start min-w-0">
-            <Link
+            <AppLink
               to="/"
               className="flex items-center gap-2.5 group transition-transform hover:scale-[1.02] active:scale-[0.98] shrink-0"
             >
@@ -79,30 +116,15 @@ export default function Navbar() {
                   v2.0
                 </span>
               </div>
-            </Link>
+            </AppLink>
           </div>
 
           {/* Center: Generator & Albums Navigation */}
-          <nav className="flex items-center justify-center gap-1 sm:gap-2 shrink-0">
-            {navLinks.map((link) => {
-              const Icon = link.icon;
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  to={link.href}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-                    isActive
-                      ? "bg-emerald-500/15 text-emerald-300 shadow-sm border border-emerald-500/30"
-                      : "text-slate-400 hover:bg-white/[0.05] hover:text-white border border-transparent"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{link.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+          {inRouter ? (
+            <RouterNavLinks navLinks={navLinks} />
+          ) : (
+            <NavLinksList navLinks={navLinks} pathname="/" />
+          )}
 
           {/* Right Side: User Profile & Login */}
           <div className="flex-1 flex items-center justify-end gap-2 min-w-0">

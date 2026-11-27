@@ -13,12 +13,17 @@ export default function GoogleCallbackPage() {
         // 0. Check Supabase auth session (works for PKCE & Implicit hash from Supabase OAuth)
         supabase.auth.getSession().then(({ data: { session }, error: sessionError }) => {
             if (session && session.user) {
+                const meta = session.user.user_metadata || {};
+                const fullName = typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : "";
+                const derivedLast = fullName ? fullName.trim().split(/\s+/).slice(1).join(" ") : undefined;
                 saveSession({
                     token: session.access_token,
                     user: {
                         id: session.user.id,
                         email: session.user.email || "user@google.com",
                         tier: "free",
+                        lastName: (typeof meta.family_name === "string" && meta.family_name) || derivedLast || undefined,
+                        image: (typeof meta.avatar_url === "string" && meta.avatar_url) || (typeof meta.picture === "string" && meta.picture) || undefined,
                     },
                 });
                 navigate("/generator", { replace: true });
@@ -28,12 +33,17 @@ export default function GoogleCallbackPage() {
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             if (session && session.user) {
+                const meta = session.user.user_metadata || {};
+                const fullName = typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : "";
+                const derivedLast = fullName ? fullName.trim().split(/\s+/).slice(1).join(" ") : undefined;
                 saveSession({
                     token: session.access_token,
                     user: {
                         id: session.user.id,
                         email: session.user.email || "user@google.com",
                         tier: "free",
+                        lastName: (typeof meta.family_name === "string" && meta.family_name) || derivedLast || undefined,
+                        image: (typeof meta.avatar_url === "string" && meta.avatar_url) || (typeof meta.picture === "string" && meta.picture) || undefined,
                     },
                 });
                 navigate("/generator", { replace: true });
@@ -61,6 +71,8 @@ export default function GoogleCallbackPage() {
                                     id: userInfo.sub || `google-${Date.now()}`,
                                     email: userInfo.email,
                                     tier: "free",
+                                    lastName: userInfo.family_name || undefined,
+                                    image: userInfo.picture || undefined,
                                 },
                             });
                             navigate("/generator", { replace: true });
@@ -93,7 +105,9 @@ export default function GoogleCallbackPage() {
                 user: {
                     id: userId || `google-${Date.now()}`,
                     email: email || "user@google.com",
-                    tier: "free",
+                    tier: searchParams.get("tier") || "free",
+                    lastName: searchParams.get("last_name") || undefined,
+                    image: searchParams.get("image") || undefined,
                 },
             });
             navigate("/generator", { replace: true });
@@ -116,6 +130,8 @@ export default function GoogleCallbackPage() {
                                 id: data.user_id || `google-${Date.now()}`,
                                 email: data.email || "",
                                 tier: data.tier || "free",
+                                lastName: data.last_name || undefined,
+                                image: data.image || undefined,
                             },
                         });
                         navigate("/generator", { replace: true });

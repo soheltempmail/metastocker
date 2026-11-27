@@ -6,6 +6,7 @@ import {
   extractClientIp,
   extractDeviceId,
   extractDevicePlatform,
+  setSessionCookies,
   splitName,
 } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/supabaseAdmin";
@@ -91,10 +92,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   }
 
+  const token = createAuthToken(userId, email, tier);
+  setSessionCookies(req, res, {
+    token,
+    user: {
+      id: userId,
+      email,
+      tier,
+      ...(lastName ? { lastName } : {}),
+    },
+  });
+
   return res.status(200).json({
-    token: createAuthToken(userId, email, tier),
+    token,
     user_id: userId,
     email,
     tier,
+    last_name: lastName,
   });
 }

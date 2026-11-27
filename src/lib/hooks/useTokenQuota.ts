@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSession } from "@/lib/auth/session";
+import { getCachedSession, useSession } from "@/lib/auth/session";
 import {
     getLocalTokenQuota,
     syncTokenQuotaJwt,
@@ -11,18 +11,28 @@ export function useTokenQuota(): TokenQuotaState | null {
     const session = useSession();
     const userId = session?.user?.id;
     const tier = session?.user?.tier || "free";
-    const [quota, setQuota] = useState<TokenQuotaState | null>(null);
+
+    const [quota, setQuota] = useState<TokenQuotaState | null>(() => {
+        if (!userId) return null;
+        return getLocalTokenQuota(userId, tier);
+    });
 
     const read = useCallback(() => {
-        if (!userId) {
+        const active = session || getCachedSession();
+        const activeId = active?.user?.id;
+        const activeTier = active?.user?.tier || "free";
+        if (!activeId) {
             setQuota(null);
             return;
         }
-        setQuota(getLocalTokenQuota(userId, tier));
-    }, [tier, userId]);
+        setQuota(getLocalTokenQuota(activeId, activeTier));
+    }, [session]);
 
     useEffect(() => {
-        if (!userId) {
+        const active = session || getCachedSession();
+        const activeId = active?.user?.id;
+        const activeTier = active?.user?.tier || "free";
+        if (!activeId) {
             setQuota(null);
             return;
         }
@@ -30,7 +40,7 @@ export function useTokenQuota(): TokenQuotaState | null {
         let cancelled = false;
         read();
 
-        void syncTokenQuotaJwt(userId, tier, session?.token).then((synced) => {
+        void syncTokenQuotaJwt(activeId, activeTier, active?.token).then((synced) => {
             if (!cancelled) setQuota(synced);
         });
 
@@ -43,7 +53,7 @@ export function useTokenQuota(): TokenQuotaState | null {
             window.removeEventListener("taggen-auth-change", read);
             window.removeEventListener("storage", read);
         };
-    }, [read, session?.token, tier, userId]);
+    }, [read, session, tier, userId]);
 
     return quota;
 }

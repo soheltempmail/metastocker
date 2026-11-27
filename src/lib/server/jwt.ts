@@ -77,12 +77,12 @@ export function verifyJwt<T = AuthClaims>(token: string): T | null {
   }
 }
 
-/** Creates the 7-day session token the SPA stores after login/registration. */
+/** Creates the 30-day session token the SPA stores in cookie & localStorage after login/registration. */
 export function createAuthToken(userId: string, email: string, tier: string): string {
   return signJwt({
     sub: userId,
     email,
     tier,
-    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7,
+    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30,
   });
 }

@@ -12,7 +12,7 @@ interface AlbumWithPreviews extends Album {
 
 const DEFAULT_SETTINGS: GeneratorSettings = {
     useMetadataContext: false,
-    useMultiFrames: false,
+    useMultiFrames: true,
     use4FrameGrid: false,
     singleWordKeywords: true,
     titleLimit: 100,

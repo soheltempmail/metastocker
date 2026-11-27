@@ -4,6 +4,8 @@ import {
   extractClientIp,
   extractDeviceId,
   extractDevicePlatform,
+  setSessionCookies,
+  splitName,
 } from "@/lib/server/auth";
 import { getDb, nowIso } from "@/lib/server/supabaseAdmin";
 
@@ -117,6 +119,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     let userId = `google-${userInfo.sub || Date.now()}`;
     let tier = "free";
+    let lastName = userInfo.family_name?.trim() || splitName(userInfo.name)[1] || "";
+    let image = userInfo.picture?.trim() || "";
 
     const db = getDb();
     if (db) {
@@ -138,6 +142,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         };
         userId = row.id;
         tier = row.tier || "free";
+        lastName = row.last_name?.trim() || splitName(row.name)[1] || lastName;
+        image = row.image?.trim() || image;
 
         const update: Record<string, unknown> = {
           last_active_at: nowIso(),
@@ -193,16 +199,35 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const token = createAuthToken(userId, email, tier);
+    setSessionCookies(req, res, {
+      token,
+      user: {
+        id: userId,
+        email,
+        tier,
+        ...(lastName ? { lastName } : {}),
+        ...(image ? { image } : {}),
+      },
+    });
 
     if (wantsJson(req)) {
-      return res.status(200).json({ token, email, user_id: userId, tier });
+      return res.status(200).json({
+        token,
+        email,
+        user_id: userId,
+        tier,
+        last_name: lastName || null,
+        image: image || null,
+      });
     }
 
     return res.redirect(
       302,
       `/generator?token=${encodeURIComponent(token)}&email=${encodeURIComponent(
         email
-      )}&user_id=${encodeURIComponent(userId)}&tier=${encodeURIComponent(tier)}`
+      )}&user_id=${encodeURIComponent(userId)}&tier=${encodeURIComponent(tier)}${
+        lastName ? `&last_name=${encodeURIComponent(lastName)}` : ""
+      }${image ? `&image=${encodeURIComponent(image)}` : ""}`
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Authentication error";

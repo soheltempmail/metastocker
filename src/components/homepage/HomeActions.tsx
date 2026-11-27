@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import AppLink from "@/components/ui/AppLink";
 import { ArrowUpRight, ArrowRight, LayoutGrid } from "lucide-react";
 import { ACTION_ITEMS } from "@/components/generator/ActionPanel";
 
@@ -93,14 +93,14 @@ export default function HomeActions() {
                             </p>
 
                             <div className="relative mt-auto pt-4">
-                                <Link
+                                <AppLink
                                     to={item.href}
                                     aria-label={`Open ${item.label}`}
                                     className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.04] border text-xs font-semibold active:scale-[0.98] transition-all ${accent?.button ?? "border-white/[0.08] text-slate-200 hover:bg-emerald-500/15 hover:border-emerald-500/40 hover:text-emerald-300"}`}
                                 >
                                     <span>Open {item.label}</span>
                                     <ArrowRight className="w-3 h-3" />
-                                </Link>
+                                </AppLink>
                             </div>
                         </div>
                     );

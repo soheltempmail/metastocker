@@ -1,6 +1,10 @@
-import type { NextApiRequest } from "next";
+import type { NextApiRequest, NextApiResponse } from "next";
 import { verifyJwt, type AuthClaims } from "./jwt";
 import { getDb } from "./supabaseAdmin";
+
+const SESSION_COOKIE_NAME = "taggen_session";
+const AUTH_TOKEN_COOKIE_NAME = "taggen_auth_token";
+const SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 export interface Row {
   [key: string]: unknown;
@@ -14,9 +18,70 @@ export function getBearerToken(req: NextApiRequest): string | null {
 }
 
 export function getClaims(req: NextApiRequest): AuthClaims | null {
-  const token = getBearerToken(req);
-  if (!token) return null;
-  return verifyJwt<AuthClaims>(token);
+  const bearer = getBearerToken(req);
+  if (bearer) {
+    const claims = verifyJwt<AuthClaims>(bearer);
+    if (claims) return claims;
+  }
+
+  const tokenCookie = readCookie(req, AUTH_TOKEN_COOKIE_NAME);
+  if (tokenCookie) {
+    const claims = verifyJwt<AuthClaims>(tokenCookie);
+    if (claims) return claims;
+  }
+
+  const sessionCookie = readCookie(req, SESSION_COOKIE_NAME);
+  if (sessionCookie) {
+    try {
+      const parsed = JSON.parse(sessionCookie) as { token?: string };
+      if (parsed?.token) {
+        return verifyJwt<AuthClaims>(parsed.token);
+      }
+    } catch {
+      // Malformed session cookie
+    }
+  }
+
+  return null;
+}
+
+function isHttpsRequest(req: NextApiRequest): boolean {
+  const proto = req.headers["x-forwarded-proto"];
+  const protoStr = Array.isArray(proto) ? proto[0] : proto;
+  if (protoStr) return protoStr.split(",")[0].trim() === "https";
+  return process.env.NODE_ENV === "production";
+}
+
+export interface ServerSessionPayload {
+  token: string;
+  user: {
+    id: string;
+    email: string;
+    tier: string;
+    lastName?: string;
+    image?: string;
+  };
+}
+
+export function setSessionCookies(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  session: ServerSessionPayload
+): void {
+  const secure = isHttpsRequest(req) ? "; Secure" : "";
+  const encodedSession = encodeURIComponent(JSON.stringify(session));
+  res.setHeader("Set-Cookie", [
+    `${SESSION_COOKIE_NAME}=${encodedSession}; Path=/; Max-Age=${SESSION_COOKIE_MAX_AGE}; SameSite=Lax${secure}`,
+    `${AUTH_TOKEN_COOKIE_NAME}=${encodeURIComponent(session.token)}; Path=/; Max-Age=${SESSION_COOKIE_MAX_AGE}; SameSite=Lax; HttpOnly${secure}`,
+  ]);
+}
+
+export function clearSessionCookies(req: NextApiRequest, res: NextApiResponse): void {
+  const secure = isHttpsRequest(req) ? "; Secure" : "";
+  res.setHeader("Set-Cookie", [
+    `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax${secure}`,
+    `${AUTH_TOKEN_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly${secure}`,
+  ]);
 }
 
 export function readCookie(req: NextApiRequest, name: string): string | null {

@@ -273,7 +273,7 @@ export default function UpscalerPage() {
               Open Generator
             </Link>
             <Link
-              to="/albums"
+              to="/folder"
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-950/40"
             >
               <Folder className="h-3.5 w-3.5" />
