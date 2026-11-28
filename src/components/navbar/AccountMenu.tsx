@@ -3,6 +3,7 @@ import { useInRouterContext, useNavigate } from "react-router-dom";
 import AppLink from "@/components/ui/AppLink";
 import { ChevronDown, Coins, Crown, LifeBuoy, LogIn, LogOut, User } from "lucide-react";
 import { clearSession, saveSession, useSession, userInitials } from "@/lib/auth/session";
+import { ENFORCE_CREDITS, REQUIRE_LOGIN } from "@/lib/config/features";
 import { useTokenQuota } from "@/lib/hooks/useTokenQuota";
 
 function RouterLogoutButton({
@@ -97,6 +98,7 @@ export default function AccountMenu() {
     }, [isOpen]);
 
     if (!session) {
+        if (!REQUIRE_LOGIN) return null;
         return (
             <AppLink
                 to="/login"
@@ -139,6 +141,7 @@ export default function AccountMenu() {
                 </span>
 
                 {/* Token / Credits Badge */}
+                {ENFORCE_CREDITS && (
                 <span
                     className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-bold border transition-colors ${
                         quota?.is_unlimited
@@ -165,6 +168,7 @@ export default function AccountMenu() {
                         Credits
                     </span>
                 </span>
+                )}
 
                 <ChevronDown
                     className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -187,6 +191,7 @@ export default function AccountMenu() {
                     </div>
 
                     {/* Token Credits Summary */}
+                    {ENFORCE_CREDITS && (
                     <div className="m-1.5 p-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03]">
                         <div className="flex items-center justify-between mb-1.5">
                             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
@@ -243,6 +248,7 @@ export default function AccountMenu() {
                             )}
                         </div>
                     </div>
+                    )}
 
                     <div className="py-1 space-y-0.5">
                         <AppLink

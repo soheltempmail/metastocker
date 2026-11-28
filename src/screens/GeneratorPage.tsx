@@ -52,6 +52,7 @@ import {
 import { buildKeyQueue } from "@/lib/generator/keyRotation";
 import { generateMetadataForFile } from "@/lib/generator/providerClient";
 import { getSession, useSession } from "@/lib/auth/session";
+import { ENFORCE_CREDITS, REQUIRE_LOGIN } from "@/lib/config/features";
 import WorkspaceLoadingModal, {
     type WorkspaceCheckStep,
 } from "@/components/generator/WorkspaceLoadingModal";
@@ -267,7 +268,7 @@ export default function GeneratorPage() {
             setWorkspaceCheckStep("session");
 
             try {
-                const resolvedSession = await getSession().catch(() => null);
+                const resolvedSession = REQUIRE_LOGIN ? await getSession().catch(() => null) : null;
                 if (cancelled) return;
 
                 setWorkspaceCheckStep("providers");
@@ -276,7 +277,9 @@ export default function GeneratorPage() {
 
                 const [loadedProviders] = await Promise.all([
                     settingsRepository.getAllProviders().catch(() => [] as ProviderSettings[]),
-                    syncTokenQuotaJwt(resolvedUserId, resolvedTier, resolvedSession?.token).catch(() => null),
+                    ENFORCE_CREDITS
+                        ? syncTokenQuotaJwt(resolvedUserId, resolvedTier, resolvedSession?.token).catch(() => null)
+                        : Promise.resolve(null),
                 ]);
                 if (cancelled) return;
                 setProviders(loadedProviders);
@@ -359,7 +362,7 @@ export default function GeneratorPage() {
     /** Store originals in OPFS and metadata/thumbnails in IndexedDB. */
     const processFiles = useCallback(
         async (incoming: File[]) => {
-            if (!session) {
+            if (REQUIRE_LOGIN && !session) {
                 addToast("Please log in before uploading files", "warning");
                 navigate("/login");
                 return;
@@ -741,7 +744,7 @@ export default function GeneratorPage() {
             if (!target || isGenerating || singleGeneratingId) return;
 
             const keyQueue = buildKeyQueue(providers);
-            if (keyQueue.length > 0) {
+            if (ENFORCE_CREDITS && keyQueue.length > 0) {
                 const latestQuota = getLocalTokenQuota(tokenUserId, tokenTier);
                 if (!latestQuota.is_unlimited && latestQuota.remaining <= 0) {
                     addToast(
@@ -772,7 +775,7 @@ export default function GeneratorPage() {
                 handleMetadataChange(target.id, "description", result.description);
                 handleMetadataChange(target.id, "keywords", result.keywords);
 
-                if (providerUsed !== "Local Stock Engine") {
+                if (ENFORCE_CREDITS && providerUsed !== "Local Stock Engine") {
                     await consumeOneToken();
                 }
 
@@ -805,7 +808,7 @@ export default function GeneratorPage() {
             if (targets.length === 0) return;
 
             const keyQueue = buildKeyQueue(providers);
-            if (keyQueue.length > 0) {
+            if (ENFORCE_CREDITS && keyQueue.length > 0) {
                 const latestQuota = getLocalTokenQuota(tokenUserId, tokenTier);
                 if (!latestQuota.is_unlimited && latestQuota.remaining <= 0) {
                     addToast(
@@ -868,7 +871,7 @@ export default function GeneratorPage() {
                     handleMetadataChange(file.id, "keywords", metadata.keywords);
                     successes += 1;
 
-                    if (providerUsed !== "Local Stock Engine") {
+                    if (ENFORCE_CREDITS && providerUsed !== "Local Stock Engine") {
                         const tokenResult = await consumeOneToken();
                         if (!tokenResult.is_unlimited && tokenResult.remaining <= 0) {
                             addToast("Daily token limit reached. Remaining files paused.", "warning");
@@ -1060,7 +1063,7 @@ export default function GeneratorPage() {
                                     <EmptyState
                                         albumName={albumName}
                                         isDragging={isDragging}
-                                        isUnauthenticated={!session}
+                                        isUnauthenticated={REQUIRE_LOGIN && !session}
                                         onDragOver={handleDragOver}
                                         onDragEnter={handleDragEnter}
                                         onDragLeave={handleDragLeave}

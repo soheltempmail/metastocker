@@ -1,4 +1,5 @@
 import AppLink from "@/components/ui/AppLink";
+import { REQUIRE_LOGIN } from "@/lib/config/features";
 import { LogIn, Sparkles, Wand2 } from "lucide-react";
 
 /**
@@ -41,15 +42,17 @@ export default function HomeNavbar() {
             </AppLink>
           </nav>
 
-          {/* Right Side: Static Login Link (no auth/quota check on home page) */}
+          {/* Right Side: Static Login Link (hidden during promo open-access) */}
           <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
-            <AppLink
-              to="/login"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200 hover:scale-[1.02] active:scale-[0.98] transition-all"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Login</span>
-            </AppLink>
+            {REQUIRE_LOGIN && (
+              <AppLink
+                to="/login"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200 hover:scale-[1.02] active:scale-[0.98] transition-all"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Login</span>
+              </AppLink>
+            )}
           </div>
         </div>
       </div>

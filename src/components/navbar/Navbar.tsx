@@ -3,6 +3,7 @@ import { useInRouterContext, useLocation } from "react-router-dom";
 import AppLink from "@/components/ui/AppLink";
 import AccountMenu from "./AccountMenu";
 import { useSession } from "@/lib/auth/session";
+import { REQUIRE_LOGIN } from "@/lib/config/features";
 import { fileRepository } from "@/lib/storage";
 import {
   Sparkles,
@@ -89,10 +90,10 @@ export default function Navbar() {
     };
   }, []);
 
-  // Folders are account-bound, so the link stays hidden until the user signs in.
+  // Folders are visible to all users during promo open-access, or when signed in.
   const navLinks = [
     ...(!hasUploads ? [{ label: "Generator", href: "/generator", icon: Sparkles }] : []),
-    ...(session ? [{ label: "Folder", href: "/folder", icon: Folder }] : []),
+    ...(!REQUIRE_LOGIN || session ? [{ label: "Folder", href: "/folder", icon: Folder }] : []),
   ];
 
   return (

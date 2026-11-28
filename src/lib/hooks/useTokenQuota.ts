@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getCachedSession, useSession } from "@/lib/auth/session";
+import { ENFORCE_CREDITS } from "@/lib/config/features";
 import {
     getLocalTokenQuota,
     syncTokenQuotaJwt,
@@ -13,11 +14,15 @@ export function useTokenQuota(): TokenQuotaState | null {
     const tier = session?.user?.tier || "free";
 
     const [quota, setQuota] = useState<TokenQuotaState | null>(() => {
-        if (!userId) return null;
+        if (!ENFORCE_CREDITS || !userId) return null;
         return getLocalTokenQuota(userId, tier);
     });
 
     const read = useCallback(() => {
+        if (!ENFORCE_CREDITS) {
+            setQuota(null);
+            return;
+        }
         const active = session || getCachedSession();
         const activeId = active?.user?.id;
         const activeTier = active?.user?.tier || "free";
@@ -29,6 +34,10 @@ export function useTokenQuota(): TokenQuotaState | null {
     }, [session]);
 
     useEffect(() => {
+        if (!ENFORCE_CREDITS) {
+            setQuota(null);
+            return;
+        }
         const active = session || getCachedSession();
         const activeId = active?.user?.id;
         const activeTier = active?.user?.tier || "free";

@@ -18,13 +18,13 @@ export default function HomeHero() {
             {/* Main Headline: Unified Clean Mint Green */}
             <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white max-w-5xl leading-[1.08] mb-6">
                 <span className="bg-gradient-to-r from-emerald-300 via-teal-200 to-emerald-400 bg-clip-text text-transparent drop-shadow-sm">
-                    AI Stock Image Metadata Generator
+                    Free AI Stock Image Metadata Generator
                 </span>
             </h1>
 
             {/* Subtitle */}
             <p className="text-base sm:text-lg text-slate-300 max-w-2xl font-normal leading-relaxed mb-9">
-                Simultaneously load balance multiple API keys across Gemini, OpenAI, Claude &amp; OpenRouter. Instantly generate commercial titles, descriptions, and 50 optimized tags with 1-click CSV exports.
+                No login required, unlimited use. Simultaneously load balance multiple API keys across Gemini, OpenAI, Claude &amp; OpenRouter. Instantly generate commercial titles, descriptions, and 50 optimized tags with 1-click CSV exports.
             </p>
 
             {/* Action Buttons: Mint Green Primary Launch Engine + Clean Charcoal Secondary */}
