@@ -1,6 +1,6 @@
 import AppLink from "@/components/ui/AppLink";
 import { ArrowUpRight, ArrowRight, LayoutGrid } from "lucide-react";
-import { ACTION_ITEMS } from "@/components/generator/ActionPanel";
+import { ACTION_ITEMS } from "@/components/generator/actionItems";
 
 const ACTION_DESCRIPTIONS: Record<string, string> = {
     generator: "Upload media and batch-generate stock-ready titles, descriptions, and keywords.",

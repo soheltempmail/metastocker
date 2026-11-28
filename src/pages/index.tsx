@@ -1,5 +1,5 @@
 import Head from "next/head";
-import Navbar from "@/components/navbar/Navbar";
+import HomeNavbar from "@/components/navbar/HomeNavbar";
 import HomeContent from "@/components/homepage";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://metastocker.com").replace(/\/+$/, "");
@@ -41,7 +41,7 @@ export default function StaticHomePage() {
       </Head>
 
       <div className="h-full w-full flex flex-col bg-[#0d1512] text-slate-100 transition-colors overflow-hidden">
-        <Navbar />
+        <HomeNavbar />
         <div className="flex-1 flex min-h-0 overflow-hidden relative p-0 gap-0">
           <main className="relative flex-1 min-w-0 flex flex-col h-full overflow-y-auto overflow-x-hidden">
             <div className="relative z-10 flex flex-1 min-h-0 flex-col">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ToastContainer } from "@/components/Toast";
+import { FolderGridSkeleton } from "@/components/ui/PageSkeletons";
 import { useToast } from "@/lib/hooks/useToast";
 import { albumRepository, fileRepository, opfs } from "@/lib/storage";
 import type { Album, GeneratorSettings, StoredFile } from "@/lib/types";
@@ -194,10 +195,7 @@ export default function AlbumsPage() {
 
             <div className="max-w-7xl mx-auto">
                 {loading ? (
-                    <div className="mt-8 flex items-center justify-center p-12 text-sm text-slate-400">
-                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent mr-2" />
-                        Loading folders from browser storage…
-                    </div>
+                    <FolderGridSkeleton />
                 ) : (
                     <>
                         {albums.length === 0 && (

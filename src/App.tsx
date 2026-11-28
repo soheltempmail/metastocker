@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import ActionPanel from "@/components/generator/ActionPanel";
 import Navbar from "@/components/navbar/Navbar";
+import HomeNavbar from "@/components/navbar/HomeNavbar";
 import AmbientGlows from "@/components/layout/AmbientGlows";
 import NotFoundContent from "@/components/ui/NotFoundContent";
+import { RoutePageSkeleton } from "@/components/ui/PageSkeletons";
 import HomePage from "@/screens/HomePage";
 import { saveSession } from "@/lib/auth/session";
 
@@ -28,12 +30,8 @@ const AdminUsersPage = lazy(() => import("@/screens/admin/AdminUsersPage"));
 const AdminUserProfilePage = lazy(() => import("@/screens/admin/AdminUserProfilePage"));
 const AdminTierLimitsPage = lazy(() => import("@/screens/admin/AdminTierLimitsPage"));
 
-function PageFallback() {
-  return (
-    <div className="flex-1 min-h-[50vh] flex items-center justify-center">
-      <div className="w-6 h-6 border-2 border-emerald-400/20 border-t-emerald-400 rounded-full animate-spin" />
-    </div>
-  );
+function PageFallback({ pathname }: { pathname: string }) {
+  return <RoutePageSkeleton pathname={pathname} />;
 }
 
 function AppLayout() {
@@ -62,7 +60,7 @@ function AppLayout() {
 
   if (isAdminRoute) {
     return (
-      <Suspense fallback={<PageFallback />}>
+      <Suspense fallback={<PageFallback pathname={pathname} />}>
         <Routes>
           <Route path="/admin" element={<AdminLoginPage />} />
           <Route path="/admin/*" element={<AdminLayout />}>
@@ -80,13 +78,13 @@ function AppLayout() {
 
   return (
     <div className="h-full w-full flex flex-col bg-[#0d1512] text-slate-100 transition-colors overflow-hidden">
-      <Navbar />
+      {isHome ? <HomeNavbar /> : <Navbar />}
       <div className={`flex-1 flex min-h-0 overflow-hidden relative ${isHome ? "p-0 gap-0" : "p-1 md:p-1.5 gap-1 md:gap-1.5"}`}>
         {!isHome && <ActionPanel />}
         <main className="relative flex-1 min-w-0 flex flex-col h-full overflow-y-auto overflow-x-hidden">
           {!isHome && <AmbientGlows />}
           <div className="relative z-10 flex flex-1 min-h-0 flex-col">
-          <Suspense fallback={<PageFallback />}>
+          <Suspense fallback={<PageFallback pathname={pathname} />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/generator" element={<GeneratorPage />} />

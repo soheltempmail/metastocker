@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
     CheckCircle2,
     Circle,
@@ -48,9 +49,37 @@ function stepStatus(stepIndex: number, stageIndex: number, isDone: boolean): "do
 }
 
 export default function UploadProgressModal({ progress, onClose }: UploadProgressModalProps) {
+    const isDone = progress?.stage === "done";
+    const [secondsLeft, setSecondsLeft] = useState(5);
+
+    useEffect(() => {
+        if (!isDone) {
+            setSecondsLeft(5);
+            return;
+        }
+
+        setSecondsLeft(5);
+        const interval = window.setInterval(() => {
+            setSecondsLeft((prev) => {
+                if (prev <= 1) {
+                    window.clearInterval(interval);
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+
+        return () => window.clearInterval(interval);
+    }, [isDone]);
+
+    useEffect(() => {
+        if (isDone && secondsLeft === 0) {
+            onClose();
+        }
+    }, [isDone, secondsLeft, onClose]);
+
     if (!progress) return null;
 
-    const isDone = progress.stage === "done";
     const stageIndex = STEPS.findIndex((step) => step.id === progress.stage);
     const activeIndex = stageIndex < 0 ? STEPS.length : stageIndex;
     const percent =
@@ -109,7 +138,9 @@ export default function UploadProgressModal({ progress, onClose }: UploadProgres
                     <div>
                         <div className="flex items-center justify-between gap-3">
                             <p className="min-w-0 truncate text-[11px] font-medium text-slate-300">
-                                {isDone ? "All done" : progress.currentFileName ?? "Preparing…"}
+                                {isDone
+                                    ? `${progress.completed} of ${progress.total} uploaded`
+                                    : `${progress.completed} of ${progress.total} uploaded`}
                             </p>
                             <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-300">{percent}%</span>
                         </div>
@@ -165,36 +196,16 @@ export default function UploadProgressModal({ progress, onClose }: UploadProgres
                     </div>
 
                     {isDone && (
-                        <div className="space-y-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300">
-                                    <FileCheck2 size={13} /> {withMetadata} with metadata
-                                </span>
-                                <span className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300">
-                                    <FileX2 size={13} /> {withoutMetadata} without
-                                </span>
-                            </div>
-
-                            <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.02] p-2 panel-scrollbar">
-                                {progress.results.map((result, index) => (
-                                    <div
-                                        key={`${result.name}-${index}`}
-                                        className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5"
-                                    >
-                                        <span className="min-w-0 truncate text-[11px] text-slate-300">{result.name}</span>
-                                        {result.hasMetadata ? (
-                                            <span className="flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-400">
-                                                <CheckCircle2 size={11} />
-                                                {result.fromCache ? "Metadata (cached)" : "Metadata found"}
-                                            </span>
-                                        ) : (
-                                            <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium text-slate-500">
-                                                <FileX2 size={11} /> No metadata
-                                            </span>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200">
+                                <CheckCircle2 size={13} className="text-emerald-400" /> {progress.completed} uploaded
+                            </span>
+                            <span className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300">
+                                <FileCheck2 size={13} /> {withMetadata} with metadata
+                            </span>
+                            <span className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300">
+                                <FileX2 size={13} /> {withoutMetadata} without metadata
+                            </span>
                         </div>
                     )}
                 </div>
@@ -206,7 +217,7 @@ export default function UploadProgressModal({ progress, onClose }: UploadProgres
                         disabled={!isDone}
                         className="rounded-xl px-5 py-2.5 text-sm font-extrabold bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 shadow-lg shadow-emerald-500/25 transition-all hover:scale-[1.02] border border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
                     >
-                        {isDone ? "View files" : "Processing…"}
+                        {isDone ? `View files (${secondsLeft}s)` : "Processing…"}
                     </button>
                 </div>
             </div>

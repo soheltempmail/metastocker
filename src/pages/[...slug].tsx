@@ -1,15 +1,12 @@
 import type { GetServerSideProps } from "next";
 import dynamic from "next/dynamic";
+import { AppShellSkeleton } from "@/components/ui/PageSkeletons";
 
 // The app is a react-router SPA. Rendering it only on the client avoids
 // useNavigate/Link being evaluated without a <Router> during SSR/prerender.
 const App = dynamic(() => import("@/App"), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-screen w-full items-center justify-center bg-[#0d1512]">
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-400/20 border-t-emerald-400" />
-    </div>
-  ),
+  loading: () => <AppShellSkeleton />,
 });
 
 export default function Page() {

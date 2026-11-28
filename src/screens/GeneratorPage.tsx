@@ -51,7 +51,10 @@ import {
 
 import { buildKeyQueue } from "@/lib/generator/keyRotation";
 import { generateMetadataForFile } from "@/lib/generator/providerClient";
-import { useSession } from "@/lib/auth/session";
+import { getSession, useSession } from "@/lib/auth/session";
+import WorkspaceLoadingModal, {
+    type WorkspaceCheckStep,
+} from "@/components/generator/WorkspaceLoadingModal";
 import {
     consumeJwtToken,
     getLocalTokenQuota,
@@ -91,6 +94,8 @@ export default function GeneratorPage() {
     const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
 
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+    const [isCheckingWorkspace, setIsCheckingWorkspace] = useState(true);
+    const [workspaceCheckStep, setWorkspaceCheckStep] = useState<WorkspaceCheckStep>("session");
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [generationState, setGenerationState] = useState<GenerationState>("idle");
     const isGenerating = generationState === "running" || generationState === "paused";
@@ -134,17 +139,6 @@ export default function GeneratorPage() {
     useEffect(() => {
         generationStateRef.current = generationState;
     }, [generationState]);
-
-    useEffect(() => {
-        void settingsRepository
-            .getAllProviders()
-            .then(setProviders)
-            .catch(() => setProviders([]));
-    }, []);
-
-    useEffect(() => {
-        void syncTokenQuotaJwt(tokenUserId, tokenTier, session?.token);
-    }, [session?.token, tokenTier, tokenUserId]);
 
     const consumeOneToken = useCallback(async (): Promise<TokenQuotaState> => {
         return consumeJwtToken(tokenUserId, tokenTier, session?.token, 1);
@@ -264,42 +258,64 @@ export default function GeneratorPage() {
         [addToast, revokeObjectUrl, trackObjectUrl]
     );
 
-    // Pick up ?album=<name> or create a fresh, non-colliding album name
+    // Run startup checks (session -> providers/quota -> workspace folder) with a loading popup
     useEffect(() => {
         let cancelled = false;
 
         const initialize = async () => {
-            if (urlAlbumName) {
-                if (!cancelled) {
-                    loadedAlbumRef.current = urlAlbumName;
-                    setAlbumName(urlAlbumName);
-                }
-                await loadAlbumData(urlAlbumName);
-                return;
-            }
+            setIsCheckingWorkspace(true);
+            setWorkspaceCheckStep("session");
 
             try {
-                const defaults = await settingsRepository.getGeneratorDefaults();
-                if (!cancelled && defaults) {
-                    setSettings({ ...DEFAULT_SETTINGS, ...defaults });
+                const resolvedSession = await getSession().catch(() => null);
+                if (cancelled) return;
+
+                setWorkspaceCheckStep("providers");
+                const resolvedUserId = resolvedSession?.user?.id || "guest";
+                const resolvedTier = resolvedSession?.user?.tier || "free";
+
+                const [loadedProviders] = await Promise.all([
+                    settingsRepository.getAllProviders().catch(() => [] as ProviderSettings[]),
+                    syncTokenQuotaJwt(resolvedUserId, resolvedTier, resolvedSession?.token).catch(() => null),
+                ]);
+                if (cancelled) return;
+                setProviders(loadedProviders);
+
+                setWorkspaceCheckStep("workspace");
+                if (urlAlbumName) {
+                    loadedAlbumRef.current = urlAlbumName;
+                    setAlbumName(urlAlbumName);
+                    await loadAlbumData(urlAlbumName);
+                    return;
                 }
-            } catch {
-                // Local defaults are fine
-            }
 
-            const albums = await albumRepository.getAll().catch(() => []);
-            const existingNames = new Set(albums.map((album) => album.name));
-            let counter = 1;
-            let newName = `Untitled ${String(counter).padStart(2, "0")}`;
-            while (existingNames.has(newName)) {
-                counter += 1;
-                newName = `Untitled ${String(counter).padStart(2, "0")}`;
-            }
+                try {
+                    const defaults = await settingsRepository.getGeneratorDefaults();
+                    if (!cancelled && defaults) {
+                        setSettings({ ...DEFAULT_SETTINGS, ...defaults, useMultiFrames: true });
+                    }
+                } catch {
+                    // Local defaults are fine
+                }
 
-            if (!cancelled) {
-                loadedAlbumRef.current = newName;
-                setAlbumName(newName);
-                await loadAlbumData(newName);
+                const albums = await albumRepository.getAll().catch(() => []);
+                const existingNames = new Set(albums.map((album) => album.name));
+                let counter = 1;
+                let newName = `Untitled ${String(counter).padStart(2, "0")}`;
+                while (existingNames.has(newName)) {
+                    counter += 1;
+                    newName = `Untitled ${String(counter).padStart(2, "0")}`;
+                }
+
+                if (!cancelled) {
+                    loadedAlbumRef.current = newName;
+                    setAlbumName(newName);
+                    await loadAlbumData(newName);
+                }
+            } finally {
+                if (!cancelled) {
+                    setIsCheckingWorkspace(false);
+                }
             }
         };
 
@@ -980,6 +996,7 @@ export default function GeneratorPage() {
                     onSettingsChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
                     onOpenApiKeys={() => navigate("/generator/api")}
                     apiKeyCount={providerStats.totalKeys}
+                    providerCount={providerStats.totalProviders}
                     className="hidden md:block"
                     style={{ width: 260 }}
                 />
@@ -1113,6 +1130,12 @@ export default function GeneratorPage() {
                     onChange={handleFileUpload}
                 />
             </div>
+
+            <WorkspaceLoadingModal
+                isOpen={isCheckingWorkspace}
+                currentStep={workspaceCheckStep}
+                albumName={urlAlbumName || albumName || undefined}
+            />
 
             <UploadProgressModal
                 progress={uploadProgress}

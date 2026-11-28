@@ -15,6 +15,7 @@ interface ControlPanelProps {
     footer?: ReactNode;
     onOpenApiKeys?: () => void;
     apiKeyCount?: number;
+    providerCount?: number;
 }
 
 export function ControlPanel({
@@ -27,6 +28,7 @@ export function ControlPanel({
     footer,
     onOpenApiKeys,
     apiKeyCount = 0,
+    providerCount = 0,
 }: ControlPanelProps) {
     const [collapsed, setCollapsed] = useState(false);
 
@@ -56,14 +58,18 @@ export function ControlPanel({
                         <button
                             type="button"
                             onClick={onOpenApiKeys}
-                            title="Configure AI Providers and API keys"
+                            title={
+                                apiKeyCount > 0
+                                    ? `${apiKeyCount} API ${apiKeyCount === 1 ? "key" : "keys"} across ${providerCount} ${providerCount === 1 ? "provider" : "providers"}`
+                                    : "Configure AI Providers and API keys"
+                            }
                             className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-gradient-to-r from-amber-500/20 via-amber-400/10 to-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200 shadow-md shadow-amber-500/20 hover:border-amber-300/60 hover:from-amber-500/30 hover:to-amber-400/30 hover:text-amber-100 hover:shadow-amber-400/30 hover:scale-[1.01] active:scale-[0.99] transition-all"
                         >
                             <Key className="w-3.5 h-3.5 text-amber-400" />
                             <span>API Keys</span>
                             {apiKeyCount > 0 && (
                                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 leading-none">
-                                    {apiKeyCount}
+                                    {apiKeyCount}/{providerCount}
                                 </span>
                             )}
                         </button>

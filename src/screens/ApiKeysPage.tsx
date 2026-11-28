@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, Key, Loader2, Sparkles, ExternalLink } from "lucide-react";
 import { ProviderKeysPanel } from "@/components/generator/ProviderKeysPanel";
 import { ToastContainer } from "@/components/Toast";
+import { ApiKeysSkeleton } from "@/components/ui/PageSkeletons";
 import { useToast } from "@/lib/hooks/useToast";
 import { settingsRepository } from "@/lib/storage";
 import { PROVIDERS, resolveDefaultModel, DEFAULT_MODELS, PROVIDER_KEY_URLS } from "@/lib/constants";
@@ -111,11 +112,7 @@ export default function ApiKeysPage() {
     };
 
     if (loading) {
-        return (
-            <div className="flex h-full items-center justify-center p-6">
-                <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
-            </div>
-        );
+        return <ApiKeysSkeleton />;
     }
 
     return (
