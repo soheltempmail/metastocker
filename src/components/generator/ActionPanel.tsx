@@ -182,20 +182,18 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
                 {ACTION_ITEMS.map((item) => {
                     const IconComponent = item.icon;
                     const isActive =
-                        pathname === item.href ||
-                        (item.id === "upscaler" && pathname === "/upscaller");
-                    return (
-                        <Link
-                            key={item.id}
-                            to={item.href}
-                            onClick={(e) => handleItemClick(e, item)}
-                            title={item.label}
-                            className={`group w-full h-9 flex items-center gap-2 rounded-xl text-xs font-semibold transition-all hover:scale-[1.02] active:scale-95 ${!isExpanded ? "justify-center !px-0" : "px-2"
-                                } ${isActive
-                                    ? item.activeGradient
-                                    : "bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 border border-white/[0.06] shadow-xs"
-                                }`}
-                        >
+                        !item.external &&
+                        (pathname === item.href ||
+                            (item.id === "upscaler" && pathname === "/upscaller"));
+
+                    const linkClassName = `group w-full h-9 flex items-center gap-2 rounded-xl text-xs font-semibold transition-all hover:scale-[1.02] active:scale-95 ${!isExpanded ? "justify-center !px-0" : "px-2"
+                        } ${isActive
+                            ? item.activeGradient
+                            : "bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 border border-white/[0.06] shadow-xs"
+                        }`;
+
+                    const linkContent = (
+                        <>
                             <IconComponent
                                 size={15}
                                 className={`shrink-0 transition-transform group-hover:scale-110 ${isActive
@@ -208,6 +206,34 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
                                     {item.label}
                                 </span>
                             )}
+                        </>
+                    );
+
+                    // Proxied sub-apps live outside the SPA, so they need a full
+                    // document request instead of a client-side router navigation.
+                    if (item.external) {
+                        return (
+                            <a
+                                key={item.id}
+                                href={item.href}
+                                onClick={(e) => handleItemClick(e, item)}
+                                title={item.label}
+                                className={linkClassName}
+                            >
+                                {linkContent}
+                            </a>
+                        );
+                    }
+
+                    return (
+                        <Link
+                            key={item.id}
+                            to={item.href}
+                            onClick={(e) => handleItemClick(e, item)}
+                            title={item.label}
+                            className={linkClassName}
+                        >
+                            {linkContent}
                         </Link>
                     );
                 })}

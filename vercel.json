@@ -2,6 +2,20 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "npm run build",
+  "rewrites": [
+    {
+      "source": "/keybridge",
+      "destination": "https://keybridge-alpha.vercel.app/keybridge"
+    },
+    {
+      "source": "/keybridge/",
+      "destination": "https://keybridge-alpha.vercel.app/keybridge/"
+    },
+    {
+      "source": "/keybridge/:path*",
+      "destination": "https://keybridge-alpha.vercel.app/keybridge/:path*"
+    }
+  ],
   "headers": [
     {
       "source": "/_next/static/(.*)",

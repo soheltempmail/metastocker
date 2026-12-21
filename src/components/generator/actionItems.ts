@@ -4,6 +4,7 @@ import {
     BookOpen,
     ImageUp,
     ChartLine,
+    Clapperboard,
     type LucideIcon,
 } from "lucide-react";
 
@@ -15,6 +16,12 @@ export interface ActionItem {
     color: string;
     hoverGlow: string;
     activeGradient: string;
+    /**
+     * Set for workspaces served by the server (proxied sub-apps) rather than by the
+     * react-router SPA. These must render a plain <a> so the browser makes a real
+     * document request and the Vercel rewrite can take over.
+     */
+    external?: boolean;
 }
 
 export const ACTION_ITEMS: ActionItem[] = [
@@ -62,5 +69,16 @@ export const ACTION_ITEMS: ActionItem[] = [
         color: "text-cyan-400",
         hoverGlow: "group-hover:text-cyan-300",
         activeGradient: "bg-gradient-to-r from-cyan-500 via-teal-600 to-emerald-600 text-white shadow-md shadow-teal-500/30 border border-white/20",
+    },
+    {
+        // Served by the proxied Keybridge app — see the /keybridge rewrite in vercel.json.
+        id: "video-maker",
+        label: "Video Maker",
+        href: "/keybridge",
+        icon: Clapperboard,
+        color: "text-violet-400",
+        hoverGlow: "group-hover:text-violet-300",
+        activeGradient: "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-purple-600 text-white shadow-md shadow-fuchsia-500/30 border border-white/20",
+        external: true,
     },
 ];

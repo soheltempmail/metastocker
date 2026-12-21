@@ -10,6 +10,19 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  // Proxy the Keybridge sub-app at /keybridge. Declared as `beforeFiles` so it is
+  // evaluated before the filesystem and before the src/pages/[...slug].tsx SPA
+  // catch-all — vercel.json mirrors this rewrite for the standalone Vercel router.
+  async rewrites() {
+    const KEYBRIDGE = "https://keybridge-alpha.vercel.app";
+    return {
+      beforeFiles: [
+        { source: "/keybridge", destination: `${KEYBRIDGE}/keybridge` },
+        { source: "/keybridge/", destination: `${KEYBRIDGE}/keybridge/` },
+        { source: "/keybridge/:path*", destination: `${KEYBRIDGE}/keybridge/:path*` },
+      ],
+    };
+  },
   // Explicitly enable webpack mode
   webpack(config) {
     config.resolve.alias = {

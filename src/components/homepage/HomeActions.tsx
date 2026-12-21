@@ -8,6 +8,7 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
     prompts: "Browse reusable prompt presets to keep your metadata style consistent.",
     upscaler: "Upscale and enhance images fully in your browser before exporting.",
     "stock-tracker": "Track submissions, approvals, and revenue across stock agencies.",
+    "video-maker": "Turn HTML, CSS, or React TSX animation code into renderable After Effects and Premiere Pro projects.",
 };
 
 /** Per-workspace accent used for the button tint, glow, and ambient card light. */
@@ -42,6 +43,12 @@ const ACTION_ACCENTS: Record<string, { button: string; glow: string; base: strin
         glow: "bg-cyan-500/20",
         base: "from-cyan-500/15 via-cyan-500/[0.06]",
     },
+    "video-maker": {
+        button:
+            "border-violet-500/25 text-violet-300 hover:bg-violet-500/15 hover:border-violet-400/50 hover:shadow-[0_0_18px_rgba(139,92,246,0.28)]",
+        glow: "bg-violet-500/20",
+        base: "from-violet-500/15 via-violet-500/[0.06]",
+    },
 };
 
 /** The same workspaces as the side action panel, offered as cards on the home page. */
@@ -58,10 +65,17 @@ export default function HomeActions() {
                 </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
                 {ACTION_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const accent = ACTION_ACCENTS[item.id];
+                    const linkClassName = `w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.04] border text-xs font-semibold active:scale-[0.98] transition-all ${accent?.button ?? "border-white/[0.08] text-slate-200 hover:bg-emerald-500/15 hover:border-emerald-500/40 hover:text-emerald-300"}`;
+                    const linkContent = (
+                        <>
+                            <span>Open {item.label}</span>
+                            <ArrowRight className="w-3 h-3" />
+                        </>
+                    );
                     return (
                         <div
                             key={item.id}
@@ -93,14 +107,25 @@ export default function HomeActions() {
                             </p>
 
                             <div className="relative mt-auto pt-4">
-                                <AppLink
-                                    to={item.href}
-                                    aria-label={`Open ${item.label}`}
-                                    className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.04] border text-xs font-semibold active:scale-[0.98] transition-all ${accent?.button ?? "border-white/[0.08] text-slate-200 hover:bg-emerald-500/15 hover:border-emerald-500/40 hover:text-emerald-300"}`}
-                                >
-                                    <span>Open {item.label}</span>
-                                    <ArrowRight className="w-3 h-3" />
-                                </AppLink>
+                                {/* Proxied sub-apps are served outside the SPA and need
+                                    a real document request to reach the rewrite. */}
+                                {item.external ? (
+                                    <a
+                                        href={item.href}
+                                        aria-label={`Open ${item.label}`}
+                                        className={linkClassName}
+                                    >
+                                        {linkContent}
+                                    </a>
+                                ) : (
+                                    <AppLink
+                                        to={item.href}
+                                        aria-label={`Open ${item.label}`}
+                                        className={linkClassName}
+                                    >
+                                        {linkContent}
+                                    </AppLink>
+                                )}
                             </div>
                         </div>
                     );
