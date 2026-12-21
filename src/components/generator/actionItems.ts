@@ -72,9 +72,11 @@ export const ACTION_ITEMS: ActionItem[] = [
     },
     {
         // Served by the proxied Keybridge app — see the /keybridge rewrite in vercel.json.
+        // Absolute so the button always lands on the production domain, even when the
+        // app is opened through a *.vercel.app deployment URL.
         id: "video-maker",
         label: "Video Maker",
-        href: "/keybridge",
+        href: "https://www.metastocker.online/keybridge",
         icon: Clapperboard,
         color: "text-violet-400",
         hoverGlow: "group-hover:text-violet-300",
