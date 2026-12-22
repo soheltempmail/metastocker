@@ -31,9 +31,9 @@ export default function HomeContent() {
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                     <span>Client-Side Engine Active</span>
                 </div>
-                <div className="flex items-center gap-4">
-                    <span>© {new Date().getFullYear()} Meta Stocker</span>
-                    <span className="text-slate-700">·</span>
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                    <span>© {new Date().getFullYear()} Meta Stocker (metastocker.online)</span>
+                    <span className="text-slate-700 hidden sm:inline">·</span>
                     <AppLink to="/generator" className="hover:text-emerald-300 transition-colors">
                         Generator
                     </AppLink>
@@ -45,6 +45,18 @@ export default function HomeContent() {
                     <AppLink to="/events" className="hover:text-emerald-300 transition-colors">
                         Events
                     </AppLink>
+                    <span className="text-slate-700">·</span>
+                    <a href="/about" className="hover:text-emerald-300 transition-colors">
+                        About
+                    </a>
+                    <span className="text-slate-700">·</span>
+                    <a href="/privacy" className="hover:text-emerald-300 transition-colors">
+                        Privacy
+                    </a>
+                    <span className="text-slate-700">·</span>
+                    <a href="/terms" className="hover:text-emerald-300 transition-colors">
+                        Terms
+                    </a>
                 </div>
                 <AppLink
                     to="/support"

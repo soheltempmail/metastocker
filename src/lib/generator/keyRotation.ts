@@ -169,7 +169,7 @@ export async function testApiKey(
                     headers: {
                         Authorization: `Bearer ${trimmedKey}`,
                         "Content-Type": "application/json",
-                        "HTTP-Referer": "https://metastocker.com",
+                        "HTTP-Referer": "https://www.metastocker.online",
                         "X-Title": "Meta Stocker",
                     },
                     body: JSON.stringify({

@@ -375,7 +375,7 @@ async function callOpenRouter(
         headers: {
             Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://metastocker.com",
+            "HTTP-Referer": "https://www.metastocker.online",
             "X-Title": "Meta Stocker",
         },
         body: JSON.stringify({

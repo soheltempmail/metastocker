@@ -1,11 +1,10 @@
 import Head from "next/head";
 import HomeNavbar from "@/components/navbar/HomeNavbar";
 import HomeContent from "@/components/homepage";
+import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION } from "@/lib/config/site";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://metastocker.com").replace(/\/+$/, "");
-const PAGE_TITLE = "Meta Stocker — AI Stock Image, Vector & Video Metadata Generator";
-const PAGE_DESCRIPTION =
-  "AI-powered stock metadata generator supporting multi-provider API key rotation (Gemini, OpenAI, Claude, OpenRouter, Groq) for Images, EPS Vectors, and Video clips with 1-click CSV export.";
+const PAGE_TITLE = `${SITE_NAME} — ${SITE_TAGLINE}`;
+const PAGE_DESCRIPTION = SITE_DESCRIPTION;
 
 /**
  * Statically generated (SSG) SEO home page for instant first-byte delivery and crawler indexing.
