@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { Key, Plus, Trash2, Eye, EyeOff, Check, AlertCircle, Loader2, ExternalLink } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Key, Plus, Trash2, Eye, EyeOff, Check, AlertCircle, Loader2, ExternalLink, RefreshCw } from "lucide-react";
 import { Toggle } from "@/components/ui/Toggle";
 import { Input } from "@/components/ui/Input";
 import { PROVIDER_MODELS, PROVIDER_KEY_URLS } from "@/lib/constants";
 import type { ProviderSettings, ApiKey } from "@/lib/types";
-import { testApiKey } from "@/lib/generator/keyRotation";
+import { fetchGeminiModels, testApiKey, type DiscoveredGeminiModel } from "@/lib/generator/keyRotation";
 
 export const MAX_KEYS_PER_PROVIDER = 10;
 
@@ -22,6 +22,74 @@ interface ProviderKeysPanelProps {
 export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps) {
     const [visibleKeys, setVisibleKeys] = useState<Record<string, boolean>>({});
     const [testStatus, setTestStatus] = useState<Record<string, TestStatus>>({});
+    const [liveGeminiModels, setLiveGeminiModels] = useState<DiscoveredGeminiModel[] | null>(null);
+    const [loadingModels, setLoadingModels] = useState(false);
+
+    const firstGeminiKey = useMemo(
+        () =>
+            provider.name === "Gemini"
+                ? provider.keys.find((k) => k.key.trim().length > 10)?.key.trim() ?? ""
+                : "",
+        [provider.name, provider.keys]
+    );
+
+    const loadLiveGeminiModels = useCallback(async (apiKey: string, force = false) => {
+        if (!apiKey.trim()) return;
+        setLoadingModels(true);
+        try {
+            const models = await fetchGeminiModels(apiKey, force);
+            if (models.length > 0) {
+                setLiveGeminiModels(models);
+            }
+        } catch {
+            // Fall back silently to static PROVIDER_MODELS.Gemini list
+        } finally {
+            setLoadingModels(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (provider.name !== "Gemini") {
+            setLiveGeminiModels(null);
+            return;
+        }
+        if (firstGeminiKey && liveGeminiModels === null) {
+            void loadLiveGeminiModels(firstGeminiKey);
+        }
+    }, [provider.name, firstGeminiKey, liveGeminiModels, loadLiveGeminiModels]);
+
+    const modelOptions = useMemo(() => {
+        if (provider.name === "Gemini" && liveGeminiModels && liveGeminiModels.length > 0) {
+            const autoOption = {
+                value: "auto",
+                label: "Auto (Rotate Live Models Automatically ⚡)",
+                isFree: true,
+                isRecommended: true,
+            };
+            const list = [
+                autoOption,
+                ...liveGeminiModels.map((m, idx) => ({
+                    value: m.value,
+                    label: `${idx + 1}. ${m.label}${m.isFree === false ? " ($ Paid 💵)" : ""}`,
+                    isFree: m.isFree,
+                })),
+            ];
+            // Keep currently selected model visible if it isn't in the live response
+            if (
+                provider.defaultModel &&
+                provider.defaultModel !== "auto" &&
+                !list.some((o) => o.value === provider.defaultModel)
+            ) {
+                list.push({
+                    value: provider.defaultModel,
+                    label: `${provider.defaultModel} (saved)`,
+                    isFree: true,
+                });
+            }
+            return list;
+        }
+        return PROVIDER_MODELS[provider.name] ?? [];
+    }, [provider.name, provider.defaultModel, liveGeminiModels]);
 
     const handleToggleVisible = (keyId: string) => {
         setVisibleKeys((prev) => ({ ...prev, [keyId]: !prev[keyId] }));
@@ -59,6 +127,9 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
         try {
             const res = await testApiKey(provider.name, keyObj.key, provider.defaultModel);
             setTestStatus((prev) => ({ ...prev, [keyId]: res.ok ? "success" : "error" }));
+            if (res.ok && provider.name === "Gemini") {
+                void loadLiveGeminiModels(keyObj.key, true);
+            }
         } catch {
             setTestStatus((prev) => ({ ...prev, [keyId]: "error" }));
         }
@@ -102,13 +173,34 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
 
             {/* Model selector */}
             <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-300">Model</label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-slate-300">
+                        Model
+                        {provider.name === "Gemini" && liveGeminiModels && liveGeminiModels.length > 0 && (
+                            <span className="ml-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                {liveGeminiModels.length} live
+                            </span>
+                        )}
+                    </label>
+                    {provider.name === "Gemini" && firstGeminiKey && (
+                        <button
+                            type="button"
+                            onClick={() => void loadLiveGeminiModels(firstGeminiKey, true)}
+                            disabled={loadingModels}
+                            className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[11px] font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white disabled:opacity-50"
+                            title="Fetch latest available models from your Gemini API key"
+                        >
+                            <RefreshCw className={`h-3 w-3 ${loadingModels ? "animate-spin text-emerald-400" : ""}`} />
+                            {loadingModels ? "Loading…" : "Refresh models"}
+                        </button>
+                    )}
+                </div>
                 <select
-                    value={provider.defaultModel ?? ""}
+                    value={provider.defaultModel ?? (provider.name === "Gemini" ? "auto" : "")}
                     onChange={(e) => onChange({ defaultModel: e.target.value })}
                     className="w-full rounded-lg border border-white/[0.08] bg-gray-800 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
-                    {(PROVIDER_MODELS[provider.name] ?? []).map((m) => (
+                    {modelOptions.map((m) => (
                         <option key={m.value} value={m.value}>
                             {m.label}
                         </option>

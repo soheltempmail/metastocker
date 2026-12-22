@@ -1,4 +1,108 @@
 import type { ActiveKey, ProviderSettings } from "@/lib/types";
+import { RETIRED_GEMINI_MODEL_PATTERN } from "@/lib/constants";
+
+export interface DiscoveredGeminiModel {
+    value: string;
+    label: string;
+    isFree?: boolean;
+}
+
+const GEMINI_MODELS_CACHE_TTL_MS = 10 * 60 * 1000;
+const geminiModelsCache = new Map<string, { models: DiscoveredGeminiModel[]; fetchedAt: number }>();
+
+const NON_VISION_GEMINI_MODEL_PATTERN =
+    /(embedding|imagen|veo|tts|audio|live|aqa|robotics|learnlm|computer-use|thinking-exp|bisect|gemma|nano-banana|whisper|deep-research)/i;
+
+function parseGeminiModelScore(id: string): number {
+    const versionMatch = id.match(/^gemini-(\d+(?:\.\d+)?)/i);
+    const version = versionMatch ? parseFloat(versionMatch[1]) : id === "gemini-flash-latest" ? 90 : 0;
+    const isFlash = id.includes("flash");
+    const isLite = id.includes("lite");
+    const isPreview = id.includes("preview") || id.includes("exp");
+    const isAlias = id.endsWith("-latest");
+
+    let score = version * 100;
+    if (isFlash) score += 20;
+    if (isLite) score -= 5;
+    if (!isPreview) score += 10;
+    if (isAlias) score -= 2;
+    return score;
+}
+
+/**
+ * Fetches live Gemini models that support multimodal `generateContent` from the API key.
+ * Filters out retired (1.x / 2.0) and non-vision utility models.
+ */
+export async function fetchGeminiModels(
+    apiKey: string,
+    forceRefresh = false
+): Promise<DiscoveredGeminiModel[]> {
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey) return [];
+
+    const cached = geminiModelsCache.get(trimmedKey);
+    if (!forceRefresh && cached && Date.now() - cached.fetchedAt < GEMINI_MODELS_CACHE_TTL_MS) {
+        return cached.models;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+
+    try {
+        const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmedKey)}&pageSize=100`,
+            { signal: controller.signal }
+        );
+        if (!res.ok) {
+            throw new Error(`Failed to fetch Gemini models (${res.status})`);
+        }
+
+        const data = (await res.json()) as {
+            models?: Array<{
+                name?: string;
+                displayName?: string;
+                supportedGenerationMethods?: string[];
+            }>;
+        };
+
+        const rawModels = Array.isArray(data?.models) ? data.models : [];
+        const filtered = rawModels
+            .filter((m) => {
+                const methods = m.supportedGenerationMethods || [];
+                if (!methods.includes("generateContent")) return false;
+                const id = (m.name || "").replace(/^models\//, "").trim();
+                if (!id.toLowerCase().startsWith("gemini-")) return false;
+                if (RETIRED_GEMINI_MODEL_PATTERN.test(id)) return false;
+                if (NON_VISION_GEMINI_MODEL_PATTERN.test(id)) return false;
+                return true;
+            })
+            .map((m) => {
+                const id = (m.name || "").replace(/^models\//, "").trim();
+                const display = (m.displayName || id).trim();
+                const isPro = id.includes("pro");
+                return {
+                    value: id,
+                    label: `${display} (${id})`,
+                    isFree: !isPro,
+                };
+            });
+
+        // Deduplicate and sort newest/best Flash models first
+        const seen = new Set<string>();
+        const unique = filtered
+            .filter((m) => {
+                if (seen.has(m.value)) return false;
+                seen.add(m.value);
+                return true;
+            })
+            .sort((a, b) => parseGeminiModelScore(b.value) - parseGeminiModelScore(a.value));
+
+        geminiModelsCache.set(trimmedKey, { models: unique, fetchedAt: Date.now() });
+        return unique;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
 
 // Tracking for rate-limited and invalid keys during a session
 const rateLimitedKeys = new Map<string, number>(); // key -> cooldown until epoch ms

@@ -45,14 +45,19 @@ export function getFileTypeBreakdown(files: FileWithMetadata[]): FileTypeBreakdo
 }
 
 export function getProviderStats(providers: ProviderSettings[]): ProviderStats {
-    const active = providers.filter((provider) => provider.enabled && provider.keys.length > 0);
+    const active = providers
+        .filter((provider) => provider.enabled !== false)
+        .map((provider) => ({
+            provider: provider.name,
+            keyCount: Array.isArray(provider.keys)
+                ? provider.keys.filter((k) => Boolean(k?.key?.trim())).length
+                : 0,
+        }))
+        .filter((item) => item.keyCount > 0);
     return {
         totalProviders: active.length,
-        totalKeys: active.reduce((sum, provider) => sum + provider.keys.length, 0),
-        breakdown: active.map((provider) => ({
-            provider: provider.name,
-            keyCount: provider.keys.length,
-        })),
+        totalKeys: active.reduce((sum, item) => sum + item.keyCount, 0),
+        breakdown: active,
     };
 }
 

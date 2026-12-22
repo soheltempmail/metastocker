@@ -758,7 +758,7 @@ export default function GeneratorPage() {
             setSingleGeneratingId(fileId);
 
             try {
-                const { result, providerUsed, nextIndex } = await generateMetadataForFile({
+                const { result, providerUsed, nextIndex, fallbackError } = await generateMetadataForFile({
                     file: target,
                     albumName,
                     providers,
@@ -779,7 +779,11 @@ export default function GeneratorPage() {
                     await consumeOneToken();
                 }
 
-                addToast(`Generated metadata using ${providerUsed}`, "success");
+                if (fallbackError) {
+                    addToast(`Used local fallback (${fallbackError})`, "warning");
+                } else {
+                    addToast(`Generated metadata using ${providerUsed}`, "success");
+                }
             } catch (err: any) {
                 addToast(err?.message || "Failed to generate metadata", "error");
             } finally {
@@ -821,7 +825,7 @@ export default function GeneratorPage() {
 
             stoppedRef.current = false;
             generationStateRef.current = "running";
-            const totalKeys = providerStats.totalKeys;
+            const totalKeys = keyQueue.length;
             const delayMs =
                 totalKeys === 0 ? 250 : totalKeys <= 2 ? 6_000 : totalKeys <= 4 ? 3_000 : 1_500;
 
@@ -841,6 +845,8 @@ export default function GeneratorPage() {
             let completed = 0;
             let successes = 0;
             let failures = 0;
+            let fallbackCount = 0;
+            let lastFallbackError = "";
 
             for (const file of targets) {
                 if (stoppedRef.current) break;
@@ -851,7 +857,7 @@ export default function GeneratorPage() {
                 setEtaSeconds(Math.ceil(((targets.length - completed) * delayMs) / 1000));
 
                 try {
-                    const { result: metadata, providerUsed, nextIndex } = await generateMetadataForFile({
+                    const { result: metadata, providerUsed, nextIndex, fallbackError } = await generateMetadataForFile({
                         file,
                         albumName,
                         providers,
@@ -869,6 +875,10 @@ export default function GeneratorPage() {
                     handleMetadataChange(file.id, "title", metadata.title);
                     handleMetadataChange(file.id, "description", metadata.description);
                     handleMetadataChange(file.id, "keywords", metadata.keywords);
+                    if (fallbackError) {
+                        fallbackCount += 1;
+                        lastFallbackError = fallbackError;
+                    }
                     successes += 1;
 
                     if (ENFORCE_CREDITS && providerUsed !== "Local Stock Engine") {
@@ -914,8 +924,10 @@ export default function GeneratorPage() {
             addToast(
                 wasStopped
                     ? `Generation stopped after ${completed} files`
-                    : `Generated metadata for ${completed} files`,
-                wasStopped ? "warning" : "success"
+                    : fallbackCount > 0
+                      ? `Generated ${completed} files (${fallbackCount} used local fallback: ${lastFallbackError})`
+                      : `Generated metadata for ${completed} files`,
+                wasStopped || fallbackCount > 0 ? "warning" : "success"
             );
         },
         [

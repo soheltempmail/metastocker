@@ -21,10 +21,12 @@ import {
 import { buildMetadataPrompt } from "./promptBuilder";
 import {
     buildKeyQueue,
+    fetchGeminiModels,
     getNextHealthyKey,
     markKeyRateLimited,
     markKeyInvalid,
 } from "./keyRotation";
+import { DEFAULT_GEMINI_AUTO_MODELS, RETIRED_GEMINI_MODEL_PATTERN } from "@/lib/constants";
 import { resampleImageBlobForAI } from "@/lib/wasm/stockEngine";
 
 /**
@@ -206,16 +208,47 @@ async function prepareAssetPayload(
 }
 
 /**
- * Normalizes model names for Gemini.
+ * Normalizes model names for Gemini without downgrading current 3.x models.
+ * Retired 1.x / 2.0 models fall back to the newest default Flash model.
  */
 function normalizeGeminiModel(m?: string): string {
-    if (!m || m === "auto") return "gemini-2.0-flash";
-    const cleaned = m.replace(/^google\//, "");
-    if (cleaned.startsWith("gemini-3.") || cleaned.startsWith("gemini-1.")) {
-        if (cleaned.includes("pro")) return "gemini-1.5-pro";
-        return "gemini-2.0-flash";
+    if (!m || m === "auto") return DEFAULT_GEMINI_AUTO_MODELS[0];
+    const cleaned = m.replace(/^models\//, "").replace(/^google\//, "").trim();
+    if (!cleaned || RETIRED_GEMINI_MODEL_PATTERN.test(cleaned)) {
+        return DEFAULT_GEMINI_AUTO_MODELS[0];
     }
     return cleaned;
+}
+
+let geminiAutoModelCursor = 0;
+
+/**
+ * Resolves the ordered list of Gemini candidate models to try.
+ * In "auto" mode, discovers live models from the key (cached) and rotates
+ * the starting model so requests spread evenly across active models.
+ */
+async function getGeminiCandidateModels(apiKey: string, modelName?: string): Promise<string[]> {
+    const isAuto = !modelName || modelName === "auto";
+    let discovered: string[] = [];
+    try {
+        const live = await fetchGeminiModels(apiKey);
+        discovered = live.map((m) => m.value);
+    } catch {
+        // Fallback to curated active default list
+    }
+
+    const pool = Array.from(
+        new Set([...discovered, ...DEFAULT_GEMINI_AUTO_MODELS].filter((m) => !RETIRED_GEMINI_MODEL_PATTERN.test(m)))
+    );
+
+    if (isAuto && pool.length > 0) {
+        const start = geminiAutoModelCursor % pool.length;
+        geminiAutoModelCursor = (geminiAutoModelCursor + 1) % pool.length;
+        return [...pool.slice(start), ...pool.slice(0, start)];
+    }
+
+    const primaryModel = normalizeGeminiModel(modelName);
+    return Array.from(new Set([primaryModel, ...pool]));
 }
 
 /**
@@ -229,10 +262,7 @@ async function callGemini(
     prompt: string,
     settings: GeneratorSettings
 ): Promise<ProcessingResult> {
-    const primaryModel = normalizeGeminiModel(modelName);
-    const candidateModels = Array.from(
-        new Set([primaryModel, "gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"])
-    );
+    const candidateModels = await getGeminiCandidateModels(apiKey, modelName);
 
     let lastError: Error | null = null;
 
@@ -267,20 +297,28 @@ async function callGemini(
             if (!response.ok) {
                 const errText = await response.text().catch(() => "");
                 const status = response.status;
-                if (status === 401 || errText.includes("API_KEY_INVALID")) {
+                if (
+                    status === 401 ||
+                    status === 403 ||
+                    errText.includes("API_KEY_INVALID") ||
+                    errText.includes("API key not valid")
+                ) {
                     throw new Error("Invalid Gemini API key");
                 }
-                if (status === 404 || status === 429 || status === 503) {
-                    // Try next model if available
-                    lastError = new Error(`Gemini (${model}) ${status}: ${errText.slice(0, 80)}`);
+                if (status === 404 || status === 429 || status === 503 || status === 500) {
+                    // Try next active model if available
+                    lastError = new Error(`Gemini (${model}) ${status}: ${errText.slice(0, 120)}`);
                     continue;
                 }
-                throw new Error(`Gemini API error (${status}): ${errText.slice(0, 100)}`);
+                throw new Error(`Gemini API error (${status}): ${errText.slice(0, 120)}`);
             }
 
             const data = await response.json();
             const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!text) throw new Error("Empty response from Gemini");
+            if (!text) {
+                lastError = new Error(`Empty response from Gemini (${model})`);
+                continue;
+            }
 
             const result = cleanAndParseMetadataResponse(text, settings);
             result.modelUsed = model;
@@ -583,6 +621,7 @@ export async function generateMetadataForFile(
     result: ProcessingResult;
     providerUsed: string;
     nextIndex: number;
+    fallbackError?: string;
 }> {
     const {
         file,
@@ -635,8 +674,9 @@ export async function generateMetadataForFile(
     });
 
     let attempts = 0;
-    const maxAttempts = Math.min(keyQueue.length, 5);
+    const maxAttempts = keyQueue.length;
     let currentIndex = startIndex;
+    let lastErrorMessage = "";
 
     while (attempts < maxAttempts) {
         const healthyKeyInfo = getNextHealthyKey(keyQueue, currentIndex);
@@ -656,7 +696,7 @@ export async function generateMetadataForFile(
                 case "Gemini":
                     res = await callGemini(
                         activeKey.key,
-                        activeKey.model || "gemini-2.0-flash",
+                        activeKey.model || "auto",
                         base64Images,
                         mimeTypes,
                         prompt,
@@ -714,11 +754,15 @@ export async function generateMetadataForFile(
 
             return {
                 result: res,
-                providerUsed: `${activeKey.provider} (Key #${activeKey.keyIndex})`,
+                providerUsed: res.modelUsed
+                    ? `${activeKey.provider} • ${res.modelUsed} (Key #${activeKey.keyIndex})`
+                    : `${activeKey.provider} (Key #${activeKey.keyIndex})`,
                 nextIndex: currentIndex,
             };
         } catch (err: any) {
-            const errStr = (err?.message || String(err)).toLowerCase();
+            const rawMsg = err?.message || String(err);
+            lastErrorMessage = rawMsg;
+            const errStr = rawMsg.toLowerCase();
             console.warn(
                 `[Key Rotation] Key ${activeKey.provider} #${activeKey.keyIndex} failed: ${errStr}. Rotating to next key...`
             );
@@ -738,10 +782,11 @@ export async function generateMetadataForFile(
         }
     }
 
-    // All attempted keys failed: gracefully return local fallback
+    // All attempted keys failed: gracefully return local fallback with the last error
     return {
         result: buildLocalMetadata(file, settings, promptContext),
         providerUsed: "Local Stock Engine",
         nextIndex: currentIndex,
+        fallbackError: lastErrorMessage || "All configured AI provider keys failed",
     };
 }

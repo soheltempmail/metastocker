@@ -21,11 +21,11 @@ export function buildMetadataPrompt(options: PromptOptions): string {
         ? `Generate exactly ${targetKeywords} comma-separated SINGLE-WORD keywords (each keyword must be one single word, strictly no multi-word phrases, no spaces inside a keyword).`
         : `Generate at least ${targetKeywords} comma-separated keywords (can include short 2-word phrases where relevant, maximum ${targetKeywords} tags).`;
 
-    const minTitleLen = options.titleLimit ? Math.min(Math.max(options.titleLimit, 40), 100) : 70;
     const maxTitleLen = options.titleLimit || 100;
+    const minTitleLen = Math.min(Math.max(Math.round(maxTitleLen * 0.7), 20), 100, maxTitleLen);
 
-    const minDescLen = options.descriptionLimit ? Math.min(Math.max(options.descriptionLimit, 40), 100) : 80;
     const maxDescLen = options.descriptionLimit || 100;
+    const minDescLen = Math.min(Math.max(Math.round(maxDescLen * 0.7), 20), 100, maxDescLen);
 
     // Additional context from file name or user prompt
     const contextParts: string[] = [];
