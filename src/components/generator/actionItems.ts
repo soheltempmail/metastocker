@@ -27,7 +27,7 @@ export interface ActionItem {
 export const ACTION_ITEMS: ActionItem[] = [
     {
         id: "generator",
-        label: "Generator",
+        label: "Metadata",
         href: "/generator",
         icon: Wand2,
         color: "text-emerald-400",

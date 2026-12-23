@@ -112,8 +112,15 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
     };
 
     const handleKeyChange = (keyId: string, patch: Partial<ApiKey>) => {
+        const existing = provider.keys.find((k) => k.id === keyId);
+        const addedNewKeyValue =
+            patch.key !== undefined &&
+            patch.key.trim().length > 0 &&
+            !(existing?.key.trim());
+
         onChange({
             keys: provider.keys.map((k) => (k.id === keyId ? { ...k, ...patch } : k)),
+            ...(addedNewKeyValue && !provider.enabled ? { enabled: true } : {}),
         });
     };
 
@@ -166,7 +173,7 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
                 <Toggle
                     checked={provider.enabled}
                     onChange={(checked) => onChange({ enabled: checked })}
-                    label="Enabled in rotation"
+                    label={provider.enabled ? "Provider Enabled" : "Provider Disabled"}
                     labelClassName="text-xs font-semibold text-slate-200 cursor-pointer"
                 />
             </div>
@@ -261,20 +268,12 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
                         const status = testStatus[key.id] ?? "idle";
                         return (
                             <div key={key.id} className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
-                                <div className="mb-2 flex items-center justify-between">
+                                <div className="mb-2">
                                     <span className="text-xs font-semibold text-slate-300">Key {index + 1}</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleRemoveKey(key.id)}
-                                        className="rounded-md p-1 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
-                                        aria-label="Remove key"
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
                                 </div>
 
-                                <div className="space-y-2">
-                                    <div className="relative">
+                                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                    <div className="relative flex-1 min-w-0">
                                         <Input
                                             type={visible ? "text" : "password"}
                                             value={key.key}
@@ -292,20 +291,31 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
                                         </button>
                                     </div>
 
-                                    <Input
-                                        type="text"
-                                        value={key.gmail ?? ""}
-                                        onChange={(e) => handleKeyChange(key.id, { gmail: e.target.value })}
-                                        placeholder='Account tag (e.g. "Account 1 - Main")'
-                                        className="focus:border-emerald-500 focus:ring-emerald-500"
-                                    />
+                                    <div className="sm:w-52 shrink-0">
+                                        <Input
+                                            type="text"
+                                            value={key.gmail ?? ""}
+                                            onChange={(e) => handleKeyChange(key.id, { gmail: e.target.value })}
+                                            placeholder='Account tag (e.g. "Main")'
+                                            className="focus:border-emerald-500 focus:ring-emerald-500"
+                                        />
+                                    </div>
 
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRemoveKey(key.id)}
+                                            className="rounded-lg border border-white/[0.08] bg-white/[0.04] p-2 text-slate-400 hover:bg-rose-500/20 hover:border-rose-500/30 hover:text-rose-300 transition-colors cursor-pointer"
+                                            aria-label="Remove key"
+                                            title="Remove key"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() => handleTestKey(key.id)}
                                             disabled={status === "testing"}
-                                            className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] disabled:opacity-60"
+                                            className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] disabled:opacity-60 whitespace-nowrap cursor-pointer"
                                         >
                                             {status === "testing" ? (
                                                 <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
@@ -324,14 +334,14 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
                                                     ? "Invalid"
                                                     : "Test Key"}
                                         </button>
-                                        {status === "success" && (
-                                            <span className="text-xs text-emerald-400">Key looks valid</span>
-                                        )}
-                                        {status === "error" && (
-                                            <span className="text-xs text-rose-400">Key failed validation</span>
-                                        )}
                                     </div>
                                 </div>
+
+                                {(status === "success" || status === "error") && (
+                                    <p className={`mt-1.5 text-xs ${status === "success" ? "text-emerald-400" : "text-rose-400"}`}>
+                                        {status === "success" ? "Key looks valid" : "Key failed validation"}
+                                    </p>
+                                )}
                             </div>
                         );
                     })}

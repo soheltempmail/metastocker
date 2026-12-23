@@ -8,6 +8,7 @@ import NotFoundContent from "@/components/ui/NotFoundContent";
 import { RoutePageSkeleton } from "@/components/ui/PageSkeletons";
 import HomePage from "@/screens/HomePage";
 import { saveSession } from "@/lib/auth/session";
+import { REQUIRE_LOGIN } from "@/lib/config/features";
 
 // Lazily load pages so the initial bundle remains ultra-lightweight
 const GeneratorPage = lazy(() => import("@/screens/GeneratorPage"));
@@ -96,7 +97,7 @@ function AppLayout() {
               <Route path="/prompts" element={<PromptsPage />} />
               <Route path="/upscaler" element={<UpscalerPage />} />
               <Route path="/stock-tracker" element={<StockTrackerPage />} />
-              <Route path="/login" element={<LoginPage />} />
+              <Route path="/login" element={REQUIRE_LOGIN ? <LoginPage /> : <Navigate to="/generator" replace />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/subscription" element={<SubscriptionPage />} />
               <Route path="/support" element={<SupportPage />} />

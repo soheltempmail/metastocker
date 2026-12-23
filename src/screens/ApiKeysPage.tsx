@@ -195,7 +195,7 @@ export default function ApiKeysPage() {
                                 </span>
                                 {p.enabled && (
                                     <span
-                                        title="Enabled in rotation"
+                                        title="Enabled"
                                         className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50"
                                     />
                                 )}

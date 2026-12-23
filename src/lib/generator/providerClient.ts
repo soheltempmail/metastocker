@@ -229,6 +229,10 @@ let geminiAutoModelCursor = 0;
  */
 async function getGeminiCandidateModels(apiKey: string, modelName?: string): Promise<string[]> {
     const isAuto = !modelName || modelName === "auto";
+    if (!isAuto) {
+        return [normalizeGeminiModel(modelName)];
+    }
+
     let discovered: string[] = [];
     try {
         const live = await fetchGeminiModels(apiKey);
@@ -241,14 +245,13 @@ async function getGeminiCandidateModels(apiKey: string, modelName?: string): Pro
         new Set([...discovered, ...DEFAULT_GEMINI_AUTO_MODELS].filter((m) => !RETIRED_GEMINI_MODEL_PATTERN.test(m)))
     );
 
-    if (isAuto && pool.length > 0) {
+    if (pool.length > 0) {
         const start = geminiAutoModelCursor % pool.length;
         geminiAutoModelCursor = (geminiAutoModelCursor + 1) % pool.length;
         return [...pool.slice(start), ...pool.slice(0, start)];
     }
 
-    const primaryModel = normalizeGeminiModel(modelName);
-    return Array.from(new Set([primaryModel, ...pool]));
+    return [DEFAULT_GEMINI_AUTO_MODELS[0]];
 }
 
 /**

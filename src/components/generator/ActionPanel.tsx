@@ -135,7 +135,7 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
                 border border-white/[0.08]
                 shadow-[0_14px_45px_rgba(0,0,0,0.7)]
                 transition-all duration-300 ease-in-out overflow-hidden
-                ${isExpanded ? "w-36" : "w-12"}
+                ${isExpanded ? "w-24" : "w-12"}
                 ${className}`}
         >
             {/* Ambient distinctive lighting effects */}
@@ -178,7 +178,11 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
             </div>
 
             {/* Buttons List Container */}
-            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto space-y-1 panel-scrollbar">
+            <div
+                className={`relative z-10 flex-1 min-h-0 overflow-y-auto panel-scrollbar ${
+                    isExpanded ? "space-y-1.5" : "space-y-1"
+                }`}
+            >
                 {ACTION_ITEMS.map((item) => {
                     const IconComponent = item.icon;
                     const isActive =
@@ -186,8 +190,11 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
                         (pathname === item.href ||
                             (item.id === "upscaler" && pathname === "/upscaller"));
 
-                    const linkClassName = `group w-full h-9 flex items-center gap-2 rounded-xl text-xs font-semibold transition-all hover:scale-[1.02] active:scale-95 ${!isExpanded ? "justify-center !px-0" : "px-2"
-                        } ${isActive
+                    const linkClassName = `group flex items-center rounded-xl text-xs font-semibold transition-all hover:scale-[1.02] active:scale-95 ${
+                        isExpanded
+                            ? "w-full aspect-square flex-col justify-center gap-1.5 p-1.5 text-center"
+                            : "w-full h-9 justify-center !px-0"
+                    } ${isActive
                             ? item.activeGradient
                             : "bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 border border-white/[0.06] shadow-xs"
                         }`;
@@ -195,14 +202,14 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
                     const linkContent = (
                         <>
                             <IconComponent
-                                size={15}
+                                size={isExpanded ? 18 : 15}
                                 className={`shrink-0 transition-transform group-hover:scale-110 ${isActive
                                     ? "text-slate-950"
                                     : `${item.color} ${item.hoverGlow}`
                                     }`}
                             />
                             {isExpanded && (
-                                <span className="truncate text-xs font-medium tracking-tight">
+                                <span className="w-full text-[10px] leading-tight font-medium tracking-tight text-center">
                                     {item.label}
                                 </span>
                             )}

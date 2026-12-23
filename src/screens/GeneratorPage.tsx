@@ -694,6 +694,24 @@ export default function GeneratorPage() {
         [addToast]
     );
 
+    const handleMetadataReplace = useCallback(
+        (id: string, metadata: { title: string; description: string; keywords: string }) => {
+            const nextMetadata = {
+                id,
+                title: metadata.title,
+                description: metadata.description,
+                keywords: metadata.keywords,
+            };
+            setFiles((prev) =>
+                prev.map((file) => (file.id === id ? { ...file, ...metadata } : file))
+            );
+            void fileRepository
+                .update(id, { metadata: nextMetadata })
+                .catch(() => addToast("Failed to save metadata", "error"));
+        },
+        [addToast]
+    );
+
     const waitWhilePaused = useCallback(() => {
         if (generationStateRef.current !== "paused") return Promise.resolve();
         return new Promise<void>((resolve) => {
@@ -771,9 +789,11 @@ export default function GeneratorPage() {
                     },
                 });
                 keyQueueIndexRef.current = nextIndex;
-                handleMetadataChange(target.id, "title", result.title);
-                handleMetadataChange(target.id, "description", result.description);
-                handleMetadataChange(target.id, "keywords", result.keywords);
+                handleMetadataReplace(target.id, {
+                    title: result.title,
+                    description: result.description,
+                    keywords: result.keywords,
+                });
 
                 if (ENFORCE_CREDITS && providerUsed !== "Local Stock Engine") {
                     await consumeOneToken();
@@ -795,7 +815,7 @@ export default function GeneratorPage() {
             albumName,
             consumeOneToken,
             files,
-            handleMetadataChange,
+            handleMetadataReplace,
             isGenerating,
             promptContext,
             providers,
@@ -872,9 +892,11 @@ export default function GeneratorPage() {
                     keyQueueIndexRef.current = nextIndex;
                     setActiveProvider(providerUsed);
 
-                    handleMetadataChange(file.id, "title", metadata.title);
-                    handleMetadataChange(file.id, "description", metadata.description);
-                    handleMetadataChange(file.id, "keywords", metadata.keywords);
+                    handleMetadataReplace(file.id, {
+                        title: metadata.title,
+                        description: metadata.description,
+                        keywords: metadata.keywords,
+                    });
                     if (fallbackError) {
                         fallbackCount += 1;
                         lastFallbackError = fallbackError;
@@ -934,7 +956,7 @@ export default function GeneratorPage() {
             addToast,
             albumName,
             consumeOneToken,
-            handleMetadataChange,
+            handleMetadataReplace,
             promptContext,
             providerStats,
             providers,
