@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const DEFAULT_SUPABASE_URL = "https://dlluecqryxxtwhdptsdu.supabase.co";
+const DEFAULT_SUPABASE_URL = "https://qzuhzjjgqdhyjpbtvxkj.supabase.co";
 
 let cached: SupabaseClient | null | undefined;
 
