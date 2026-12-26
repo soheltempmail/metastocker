@@ -1,6 +1,11 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /admin/
+Disallow: /admin
+Disallow: /login
+Disallow: /profile
+Disallow: /subscription
+Disallow: /google-callback
+Disallow: /generator/api
 
 Sitemap: https://www.metastocker.online/sitemap.xml

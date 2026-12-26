@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import {
     ArrowLeft,
     Check,
@@ -33,6 +34,7 @@ export default function SupportPage() {
     return (
         <div className="flex-1 min-h-0 p-3 sm:p-5 overflow-y-auto custom-scrollbar">
             <div className="max-w-3xl mx-auto space-y-4">
+                <Breadcrumbs items={[{ label: "Support" }]} />
                 <div className="flex items-center gap-3">
                     <Link
                         to="/generator"

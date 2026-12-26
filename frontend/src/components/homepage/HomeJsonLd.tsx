@@ -4,6 +4,7 @@ import {
     SITE_ALTERNATE_NAMES,
     SITE_DESCRIPTION,
     SITE_SAME_AS,
+    SITE_AUTHOR,
     CONTACT_EMAIL,
     FOUNDER_WEBSITE_URL,
 } from "@/lib/config/site";
@@ -47,7 +48,7 @@ const JSON_LD = [
         ],
         "founder": {
             "@type": "Person",
-            "name": "Sarowar",
+            "name": SITE_AUTHOR.name,
             "url": FOUNDER_WEBSITE_URL,
         },
     },
@@ -65,6 +66,12 @@ const JSON_LD = [
         "description": SITE_DESCRIPTION,
         "publisher": {
             "@id": `${SITE_URL}/#organization`,
+        },
+        "author": {
+            "@type": "Person",
+            "name": SITE_AUTHOR.name,
+            "url": SITE_AUTHOR.url,
+            "sameAs": SITE_AUTHOR.sameAs,
         },
         "offers": {
             "@type": "Offer",

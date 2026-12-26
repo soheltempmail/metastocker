@@ -1,7 +1,7 @@
 import Head from "next/head";
 import Link from "next/link";
 import HomeNavbar from "@/components/navbar/HomeNavbar";
-import { ArrowLeft } from "lucide-react";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { SITE_URL, SITE_NAME, CONTACT_EMAIL } from "@/lib/config/site";
 
 const TITLE = `Terms of Service | ${SITE_NAME}`;
@@ -21,13 +21,7 @@ export default function TermsPage() {
       <div className="min-h-full w-full flex flex-col bg-[#0d1512] text-slate-100">
         <HomeNavbar />
         <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-10 sm:py-14 space-y-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Home</span>
-          </Link>
+          <Breadcrumbs items={[{ label: "Terms of Service" }]} />
 
           <div className="space-y-1">
             <h1 className="text-3xl font-black tracking-tight text-white">Terms of Service</h1>

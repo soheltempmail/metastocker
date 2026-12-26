@@ -1,10 +1,12 @@
 import Head from "next/head";
 import Link from "next/link";
 import HomeNavbar from "@/components/navbar/HomeNavbar";
-import { ShieldCheck, Mail, Globe, ArrowLeft, ExternalLink } from "lucide-react";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import { ShieldCheck, Mail, Globe, ExternalLink } from "lucide-react";
 import {
   SITE_URL,
   SITE_NAME,
+  SITE_AUTHOR,
   CONTACT_EMAIL,
   FOUNDER_WEBSITE_URL,
   FACEBOOK_URL,
@@ -34,13 +36,7 @@ export default function AboutPage() {
       <div className="min-h-full w-full flex flex-col bg-[#0d1512] text-slate-100">
         <HomeNavbar />
         <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-10 sm:py-14 space-y-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Home</span>
-          </Link>
+          <Breadcrumbs items={[{ label: "About" }]} />
 
           <div className="space-y-2">
             <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
@@ -98,6 +94,21 @@ export default function AboutPage() {
                 <strong className="text-white">No forced sign-in:</strong> You can launch and use the core metadata generator without creating an account.
               </li>
             </ul>
+          </section>
+
+          <section className="rounded-2xl border border-white/10 bg-[#13171e]/80 p-5 sm:p-6 space-y-3">
+            <h2 className="text-lg font-bold text-white">About the Author</h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              <strong className="text-white">{SITE_AUTHOR.name}</strong> is the {SITE_AUTHOR.role} of {SITE_NAME}. {SITE_AUTHOR.bio}
+            </p>
+            <a
+              href={SITE_AUTHOR.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
+            >
+              Visit hellosaro.site
+            </a>
           </section>
 
           <section className="rounded-2xl border border-white/10 bg-[#13171e]/80 p-5 sm:p-6 space-y-3">

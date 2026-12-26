@@ -42,10 +42,6 @@ export default function HomeContent() {
                         Folders
                     </AppLink>
                     <span className="text-slate-700">·</span>
-                    <AppLink to="/events" className="hover:text-emerald-300 transition-colors">
-                        Events
-                    </AppLink>
-                    <span className="text-slate-700">·</span>
                     <a href="/about" className="hover:text-emerald-300 transition-colors">
                         About
                     </a>

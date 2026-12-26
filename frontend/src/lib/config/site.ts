@@ -22,3 +22,12 @@ export const FACEBOOK_URL = "https://www.facebook.com/sarowarhn/";
 
 /** Social & authoritative identity links used in schema.org `sameAs`. */
 export const SITE_SAME_AS = [FACEBOOK_URL, FOUNDER_WEBSITE_URL];
+
+/** Site author / founder, used for E-E-A-T author bio and schema.org `author`. */
+export const SITE_AUTHOR = {
+  name: "Sarowar",
+  role: "Founder & Developer",
+  bio: "Stock contributor and web developer. I built Meta Stocker to make titles, descriptions, and keywords fast and private for stock photographers, vector artists, and video creators. I test the workflow on my own Adobe Stock and Shutterstock submissions.",
+  url: FOUNDER_WEBSITE_URL,
+  sameAs: [FACEBOOK_URL, FOUNDER_WEBSITE_URL],
+};
