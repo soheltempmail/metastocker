@@ -50,6 +50,10 @@ export default function HomeContent() {
                         Privacy
                     </a>
                     <span className="text-slate-700">·</span>
+                    <a href="/site-identity" className="hover:text-emerald-300 transition-colors">
+                        Site Identity
+                    </a>
+                    <span className="text-slate-700">·</span>
                     <a href="/terms" className="hover:text-emerald-300 transition-colors">
                         Terms
                     </a>

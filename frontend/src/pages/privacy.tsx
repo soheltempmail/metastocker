@@ -76,6 +76,9 @@ export default function PrivacyPage() {
             <Link href="/terms" className="hover:text-emerald-300 transition-colors">
               Terms of Service
             </Link>
+            <Link href="/site-identity" className="hover:text-emerald-300 transition-colors">
+              Site Identity & Privacy
+            </Link>
             <Link href="/support" className="hover:text-emerald-300 transition-colors">
               Support
             </Link>

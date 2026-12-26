@@ -11,6 +11,7 @@ const SITEMAP_PAGES = [
   { path: "/generator", changefreq: "weekly", priority: "0.9" },
   { path: "/folder", changefreq: "monthly", priority: "0.6" },
   { path: "/about", changefreq: "monthly", priority: "0.8" },
+  { path: "/site-identity", changefreq: "monthly", priority: "0.5" },
   { path: "/support", changefreq: "monthly", priority: "0.7" },
   { path: "/privacy", changefreq: "monthly", priority: "0.5" },
   { path: "/terms", changefreq: "monthly", priority: "0.5" },

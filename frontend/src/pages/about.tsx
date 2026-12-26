@@ -158,6 +158,9 @@ export default function AboutPage() {
             <Link href="/privacy" className="hover:text-emerald-300 transition-colors">
               Privacy Policy
             </Link>
+            <Link href="/site-identity" className="hover:text-emerald-300 transition-colors">
+              Site Identity
+            </Link>
             <Link href="/terms" className="hover:text-emerald-300 transition-colors">
               Terms of Service
             </Link>
