@@ -1,43 +1,15 @@
 {
-  "name": "metastocker",
-  "version": "0.0.2",
+  "name": "metastocker-monorepo",
+  "version": "0.1.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "preview": "next start",
-    "lint": "eslint .",
-    "prebuild": "node scripts/copy-ghostscript.mjs",
-    "postinstall": "node scripts/copy-ghostscript.mjs"
-  },
-  "engines": {
-    "node": ">=20.x"
-  },
-  "dependencies": {
-    "@okathira/ghostpdl-wasm": "^1.1.0",
-    "@supabase/supabase-js": "^2.119.2",
-    "bcryptjs": "^3.0.3",
-    "idb": "^8.0.3",
-    "jszip": "^3.10.2",
-    "lucide-react": "^0.562.0",
-    "next": "^14.0.0",
-    "piexifjs": "^1.0.6",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.0.0"
-  },
-  "devDependencies": {
-    "@eslint/js": "^9",
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/piexifjs": "^1.0.0",
-    "@types/react": "^18.2.0",
-    "@types/react-dom": "^18.2.0",
-    "eslint": "^9",
-    "globals": "^15.14.0",
-    "tailwindcss": "^4",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.20.0"
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "lint": "npm --prefix frontend run lint",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "dev:backend": "cd backend && VERCEL_DEV_PORT=8787 cargo run --bin axum",
+    "dev:vercel": "vercel dev --local",
+    "build:backend": "cd backend && cargo build --release --bin axum"
   }
 }

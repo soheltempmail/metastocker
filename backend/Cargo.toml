@@ -1,0 +1,34 @@
+[package]
+name = "taggen-backend"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "taggen_backend"
+path = "src/lib.rs"
+
+[dependencies]
+axum = "0.8"
+bcrypt = "0.15"
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
+jsonwebtoken = "9"
+percent-encoding = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+urlencoding = "2"
+uuid = { version = "1", features = ["v4"] }
+vercel_runtime = { version = "2.4", features = ["axum"] }
+
+# Each Vercel handler must be listed as its own binary.
+[[bin]]
+name = "axum"
+path = "api/axum.rs"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = 3

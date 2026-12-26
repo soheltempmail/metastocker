@@ -36,3 +36,11 @@ dev-out.log
 .aider*
 
 .shot-tmp/
+
+# rust backend
+/backend/target/
+
+# frontend build output
+/frontend/node_modules/
+/frontend/.next/
+/frontend/public/ghostscript/

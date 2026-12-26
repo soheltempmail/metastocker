@@ -1,85 +1,149 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs",
-  "buildCommand": "npm run build",
+  "services": {
+    "frontend": {
+      "root": "frontend/",
+      "framework": "nextjs",
+      "buildCommand": "npm run build",
+      "rewrites": [
+        {
+          "source": "/keybridge",
+          "destination": "https://keybridge-alpha.vercel.app/keybridge"
+        },
+        {
+          "source": "/keybridge/",
+          "destination": "https://keybridge-alpha.vercel.app/keybridge/"
+        },
+        {
+          "source": "/keybridge/:path*",
+          "destination": "https://keybridge-alpha.vercel.app/keybridge/:path*"
+        }
+      ],
+      "headers": [
+        {
+          "source": "/_next/static/(.*)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "source": "/ghostscript/(.*)\\.wasm",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/wasm"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
+            }
+          ]
+        },
+        {
+          "source": "/ghostscript/(.*)\\.js",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/javascript; charset=utf-8"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
+            }
+          ]
+        },
+        {
+          "source": "/ghostscript/(.*)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
+            }
+          ]
+        },
+        {
+          "source": "/(favicon\\.ico|favicon\\.png|logo\\.png)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+            }
+          ]
+        }
+      ]
+    },
+    "backend": {
+      "root": "backend/",
+      "functions": {
+        "api/*.rs": {
+          "maxDuration": 30
+        }
+      },
+      "headers": [
+        {
+          "source": "/(.*)",
+          "headers": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "rewrites": [
     {
-      "source": "/keybridge",
-      "destination": "https://keybridge-alpha.vercel.app/keybridge"
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "backend",
+        "path": "/api/axum"
+      }
     },
     {
-      "source": "/keybridge/",
-      "destination": "https://keybridge-alpha.vercel.app/keybridge/"
+      "source": "/api",
+      "destination": {
+        "service": "backend",
+        "path": "/api/axum"
+      }
     },
     {
-      "source": "/keybridge/:path*",
-      "destination": "https://keybridge-alpha.vercel.app/keybridge/:path*"
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
     }
   ],
   "headers": [
     {
-      "source": "/_next/static/(.*)",
+      "source": "/(.*)",
       "headers": [
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    },
-    {
-      "source": "/ghostscript/(.*)\\.wasm",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/wasm"
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
         },
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
-        }
-      ]
-    },
-    {
-      "source": "/ghostscript/(.*)\\.js",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/javascript; charset=utf-8"
-        },
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
-        }
-      ]
-    },
-    {
-      "source": "/ghostscript/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"
-        }
-      ]
-    },
-    {
-      "source": "/(favicon\\.ico|favicon\\.png|logo\\.png)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
-        }
-      ]
-    },
-    {
-      "source": "/api/(.*)",
-      "headers": [
         {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
         },
         {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
         }
       ]
     }
