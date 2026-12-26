@@ -193,7 +193,7 @@ export default function SupportPage() {
                     >
                         <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
                             <Sparkles className="w-4 h-4 text-emerald-400" />
-                            Open Generator
+                            Open Metadata
                         </div>
                         <p className="text-xs text-slate-400">
                             Return to your workspace to upload assets, edit metadata, and export CSV files.

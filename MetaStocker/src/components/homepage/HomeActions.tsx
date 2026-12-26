@@ -4,11 +4,12 @@ import { ACTION_ITEMS } from "@/components/generator/actionItems";
 
 const ACTION_DESCRIPTIONS: Record<string, string> = {
     generator: "Upload media and batch-generate stock-ready titles, descriptions, and keywords.",
+    "video-maker": "Turn HTML, CSS, or React TSX animation code into renderable After Effects and Premiere Pro projects.",
+    taggen: "Generate optimized tags and metadata for your creative assets on taggen.site.",
     events: "Group your media by shoot, client, or deadline in one place.",
     prompts: "Browse reusable prompt presets to keep your metadata style consistent.",
     upscaler: "Upscale and enhance images fully in your browser before exporting.",
     "stock-tracker": "Track submissions, approvals, and revenue across stock agencies.",
-    "video-maker": "Turn HTML, CSS, or React TSX animation code into renderable After Effects and Premiere Pro projects.",
 };
 
 /** Per-workspace accent used for the button tint, glow, and ambient card light. */
@@ -18,6 +19,12 @@ const ACTION_ACCENTS: Record<string, { button: string; glow: string; base: strin
             "border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/15 hover:border-emerald-400/50 hover:shadow-[0_0_18px_rgba(16,185,129,0.28)]",
         glow: "bg-emerald-500/20",
         base: "from-emerald-500/15 via-emerald-500/[0.06]",
+    },
+    taggen: {
+        button:
+            "border-sky-500/25 text-sky-300 hover:bg-sky-500/15 hover:border-sky-400/50 hover:shadow-[0_0_18px_rgba(56,189,248,0.28)]",
+        glow: "bg-sky-500/20",
+        base: "from-sky-500/15 via-sky-500/[0.06]",
     },
     events: {
         button:
@@ -65,7 +72,7 @@ export default function HomeActions() {
                 </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                 {ACTION_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const accent = ACTION_ACCENTS[item.id];
@@ -79,27 +86,47 @@ export default function HomeActions() {
                     return (
                         <div
                             key={item.id}
-                            className="group relative overflow-hidden flex flex-col h-full rounded-2xl bg-[#13171e] border border-white/[0.08] p-4 transition-all duration-200 hover:border-emerald-500/30 hover:bg-[#161a22] hover:shadow-xl hover:shadow-emerald-950/20 hover:-translate-y-0.5"
+                            className={`group relative overflow-hidden flex flex-col h-full rounded-2xl bg-[#13171e] border border-white/[0.08] p-4 transition-all duration-200 ${
+                                item.comingSoon
+                                    ? "opacity-70"
+                                    : "hover:border-emerald-500/30 hover:bg-[#161a22] hover:shadow-xl hover:shadow-emerald-950/20 hover:-translate-y-0.5"
+                            }`}
                         >
                             {/* Soft ambient glow tinted to the workspace accent */}
-                            <div
-                                className={`pointer-events-none absolute -top-14 -left-10 w-36 h-36 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 ${accent?.glow ?? "bg-emerald-500/20"}`}
-                            />
+                            {!item.comingSoon && (
+                                <div
+                                    className={`pointer-events-none absolute -top-14 -left-10 w-36 h-36 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 ${accent?.glow ?? "bg-emerald-500/20"}`}
+                                />
+                            )}
 
                             {/* Tinted wash along the bottom edge of the card */}
                             <div
-                                className={`pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t to-transparent opacity-70 group-hover:opacity-100 transition-opacity duration-300 ${accent?.base ?? "from-emerald-500/15 via-emerald-500/[0.06]"}`}
+                                className={`pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t to-transparent opacity-70 transition-opacity duration-300 ${
+                                    item.comingSoon ? "" : "group-hover:opacity-100"
+                                } ${accent?.base ?? "from-emerald-500/15 via-emerald-500/[0.06]"}`}
                             />
 
                             <div className="relative flex items-start justify-between">
                                 <div
-                                    className={`w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center ${item.color}`}
+                                    className={`w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center ${item.color} ${
+                                        item.comingSoon ? "opacity-70" : ""
+                                    }`}
                                 >
                                     <Icon className="w-[18px] h-[18px]" />
                                 </div>
-                                <ArrowUpRight className="w-4 h-4 text-slate-500 transition-colors group-hover:text-emerald-300" />
+                                {item.comingSoon ? (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/[0.06] border border-white/[0.1] text-slate-300">
+                                        Coming Soon
+                                    </span>
+                                ) : (
+                                    <ArrowUpRight className="w-4 h-4 text-slate-500 transition-colors group-hover:text-emerald-300" />
+                                )}
                             </div>
-                            <h3 className="relative mt-3 text-sm sm:text-base font-bold text-white transition-colors group-hover:text-emerald-300">
+                            <h3
+                                className={`relative mt-3 text-sm sm:text-base font-bold text-white transition-colors ${
+                                    item.comingSoon ? "" : "group-hover:text-emerald-300"
+                                }`}
+                            >
                                 {item.label}
                             </h3>
                             <p className="relative mt-1 text-xs sm:text-sm text-slate-400 leading-relaxed">
@@ -109,7 +136,14 @@ export default function HomeActions() {
                             <div className="relative mt-auto pt-4">
                                 {/* Proxied sub-apps are served outside the SPA and need
                                     a real document request to reach the rewrite. */}
-                                {item.external ? (
+                                {item.comingSoon ? (
+                                    <span
+                                        aria-disabled="true"
+                                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.03] border border-dashed border-white/[0.1] text-xs font-semibold text-slate-400 cursor-not-allowed"
+                                    >
+                                        Coming Soon
+                                    </span>
+                                ) : item.external ? (
                                     <a
                                         href={item.href}
                                         aria-label={`Open ${item.label}`}

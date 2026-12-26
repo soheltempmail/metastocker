@@ -37,7 +37,7 @@ export default function NotFoundContent() {
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 font-bold text-xs transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Open Generator</span>
+            <span>Open Metadata</span>
           </AppLink>
 
           <AppLink

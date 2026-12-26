@@ -187,8 +187,39 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
                     const IconComponent = item.icon;
                     const isActive =
                         !item.external &&
+                        !item.comingSoon &&
                         (pathname === item.href ||
                             (item.id === "upscaler" && pathname === "/upscaller"));
+
+                    if (item.comingSoon) {
+                        return (
+                            <div
+                                key={item.id}
+                                aria-disabled="true"
+                                title={`${item.label} (Coming Soon)`}
+                                className={`relative flex items-center rounded-xl text-xs font-semibold cursor-not-allowed opacity-60 bg-white/[0.02] text-slate-400 border border-dashed border-white/[0.08] ${
+                                    isExpanded
+                                        ? "w-full aspect-square flex-col justify-center gap-1.5 p-1.5 text-center"
+                                        : "w-full h-9 justify-center !px-0"
+                                }`}
+                            >
+                                {isExpanded && (
+                                    <span className="absolute top-1 right-1 px-1 py-px rounded text-[7px] font-bold uppercase tracking-wider leading-none bg-white/[0.08] text-slate-300 border border-white/[0.1]">
+                                        Soon
+                                    </span>
+                                )}
+                                <IconComponent
+                                    size={isExpanded ? 18 : 15}
+                                    className={`shrink-0 ${item.color} opacity-60`}
+                                />
+                                {isExpanded && (
+                                    <span className="w-full text-[10px] leading-tight font-medium tracking-tight text-center">
+                                        {item.label}
+                                    </span>
+                                )}
+                            </div>
+                        );
+                    }
 
                     const linkClassName = `group flex items-center rounded-xl text-xs font-semibold transition-all hover:scale-[1.02] active:scale-95 ${
                         isExpanded

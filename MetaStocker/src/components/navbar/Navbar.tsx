@@ -92,7 +92,7 @@ export default function Navbar() {
 
   // Folders are visible to all users during promo open-access, or when signed in.
   const navLinks = [
-    ...(!hasUploads ? [{ label: "Generator", href: "/generator", icon: Sparkles }] : []),
+    ...(!hasUploads ? [{ label: "Metadata", href: "/generator", icon: Sparkles }] : []),
     ...(!REQUIRE_LOGIN || session ? [{ label: "Folder", href: "/folder", icon: Folder }] : []),
   ];
 

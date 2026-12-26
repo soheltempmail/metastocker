@@ -35,7 +35,7 @@ export default function HomeContent() {
                     <span>© {new Date().getFullYear()} Meta Stocker (metastocker.online)</span>
                     <span className="text-slate-700 hidden sm:inline">·</span>
                     <AppLink to="/generator" className="hover:text-emerald-300 transition-colors">
-                        Generator
+                        Metadata
                     </AppLink>
                     <span className="text-slate-700">·</span>
                     <AppLink to="/folder" className="hover:text-emerald-300 transition-colors">

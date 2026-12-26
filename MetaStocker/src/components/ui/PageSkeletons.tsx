@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 function Bone({ className = "" }: { className?: string }) {
     return <div className={`animate-pulse rounded-xl bg-white/[0.06] ${className}`} />;
 }
@@ -243,7 +245,13 @@ export function RoutePageSkeleton({ pathname = "" }: { pathname?: string }) {
 }
 
 export function AppShellSkeleton() {
-    const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+    // Keep initial render identical to SSR (empty pathname) to avoid hydration mismatch,
+    // then refine to the route-specific skeleton after mount if still loading.
+    const [pathname, setPathname] = useState("");
+
+    useEffect(() => {
+        setPathname(window.location.pathname);
+    }, []);
 
     if (pathname.startsWith("/admin")) {
         return <AdminSkeleton />;

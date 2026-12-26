@@ -1,13 +1,76 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlertCircle, ArrowLeft, Key, Loader2, Sparkles, ExternalLink } from "lucide-react";
+import { AlertCircle, ArrowLeft, Key, Loader2, RefreshCw, Sparkles, ExternalLink } from "lucide-react";
 import { ProviderKeysPanel } from "@/components/generator/ProviderKeysPanel";
 import { ToastContainer } from "@/components/Toast";
 import { ApiKeysSkeleton } from "@/components/ui/PageSkeletons";
+import { getAuthToken, useSession } from "@/lib/auth/session";
 import { useToast } from "@/lib/hooks/useToast";
 import { settingsRepository } from "@/lib/storage";
 import { PROVIDERS, resolveDefaultModel, DEFAULT_MODELS, PROVIDER_KEY_URLS } from "@/lib/constants";
-import type { ProviderSettings } from "@/lib/types";
+import type { ApiKey, ProviderSettings } from "@/lib/types";
+
+interface RemoteApiKey {
+    id: string;
+    provider: string;
+    key: string;
+    gmail?: string;
+    created_at?: string;
+    updated_at?: string;
+}
+
+interface SyncResponse {
+    keys: RemoteApiKey[];
+    uploaded: number;
+    pulled: number;
+    updated: number;
+    syncedAt: number;
+}
+
+function mergeRemoteKeys(current: ProviderSettings[], remoteKeys: RemoteApiKey[]): ProviderSettings[] {
+    const byProvider = new Map<string, RemoteApiKey[]>();
+    for (const rk of remoteKeys) {
+        const providerName = rk.provider?.trim();
+        const keyValue = rk.key?.trim();
+        if (!providerName || !keyValue) continue;
+        const match = PROVIDERS.find((p) => p.name.toLowerCase() === providerName.toLowerCase())?.name ?? providerName;
+        const list = byProvider.get(match) ?? [];
+        if (!list.some((existing) => existing.key.trim() === keyValue)) {
+            list.push({ ...rk, provider: match, key: keyValue });
+        }
+        byProvider.set(match, list);
+    }
+
+    return PROVIDERS.map((p) => {
+        const existing = current.find((c) => c.name === p.name) ?? emptyProvider(p.name);
+        const remote = byProvider.get(p.name) ?? [];
+        if (remote.length === 0) {
+            return existing;
+        }
+        const mergedKeys: ApiKey[] = remote.map((rk) => ({
+            id: rk.id || crypto.randomUUID(),
+            key: rk.key,
+            gmail: rk.gmail ?? "",
+        }));
+        const hadKeys = existing.keys.some((k) => k.key.trim());
+        return {
+            ...existing,
+            keys: mergedKeys,
+            enabled: hadKeys ? existing.enabled : true,
+            defaultModel: resolveDefaultModel(p.name, existing.defaultModel),
+        };
+    });
+}
+
+function formatSyncTime(ts: number): string {
+    const date = new Date(ts);
+    return date.toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+}
 
 export function providerSlug(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -30,11 +93,14 @@ function emptyProvider(name: string): ProviderSettings {
 export default function ApiKeysPage() {
     const { providerId } = useParams();
     const navigate = useNavigate();
+    const session = useSession();
     const { toasts, addToast, removeToast } = useToast();
 
     const [providers, setProviders] = useState<ProviderSettings[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [syncing, setSyncing] = useState(false);
+    const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     // Active tab state
@@ -45,7 +111,10 @@ export default function ApiKeysPage() {
         setLoading(true);
         setError(null);
         try {
-            const saved = await settingsRepository.getAllProviders();
+            const [saved, localState] = await Promise.all([
+                settingsRepository.getAllProviders(),
+                settingsRepository.getApiKeysState().catch(() => undefined),
+            ]);
             const byName = new Map(saved.map((p) => [p.name, p]));
             const merged: ProviderSettings[] = PROVIDERS.map((p) => {
                 const existing = byName.get(p.name);
@@ -55,6 +124,9 @@ export default function ApiKeysPage() {
                 return emptyProvider(p.name);
             });
             setProviders(merged);
+            if (localState?.syncedAt) {
+                setLastSyncedAt(localState.syncedAt);
+            }
         } catch (e) {
             setError(e instanceof Error ? e.message : "Failed to load provider settings");
         } finally {
@@ -91,11 +163,105 @@ export default function ApiKeysPage() {
         navigate(`/generator/api/${providerSlug(providerName)}`, { replace: true });
     };
 
+    const syncWithDatabase = useCallback(
+        async (sourceProviders: ProviderSettings[]): Promise<SyncResponse> => {
+            const token = await getAuthToken();
+            const headers: Record<string, string> = { "Content-Type": "application/json" };
+            if (token) {
+                headers.Authorization = `Bearer ${token}`;
+            }
+
+            const localKeys = sourceProviders.flatMap((p) =>
+                p.keys
+                    .filter((k) => k.key.trim())
+                    .map((k) => ({
+                        id: k.id,
+                        provider: p.name,
+                        key: k.key.trim(),
+                        gmail: k.gmail?.trim() || undefined,
+                    }))
+            );
+
+            const res = await fetch("/api/user/api-keys", {
+                method: "PUT",
+                headers,
+                credentials: "same-origin",
+                body: JSON.stringify({ keys: localKeys }),
+            });
+
+            if (!res.ok) {
+                let message = `Sync failed (${res.status})`;
+                try {
+                    const data = (await res.json()) as { error?: string };
+                    if (data?.error) message = data.error;
+                } catch {
+                    // ignore non-JSON error body
+                }
+                throw new Error(message);
+            }
+
+            const data = (await res.json()) as SyncResponse;
+            const merged = mergeRemoteKeys(sourceProviders, data.keys ?? []);
+            await Promise.all(merged.map((p) => settingsRepository.saveProvider(p)));
+            await settingsRepository.markApiKeysSynced();
+            setProviders(merged);
+            setLastSyncedAt(data.syncedAt || Date.now());
+            return data;
+        },
+        []
+    );
+
+    const handleSync = async () => {
+        if (!session) {
+            addToast("Please sign in to sync your API keys with the database", "warning");
+            return;
+        }
+        setSyncing(true);
+        setError(null);
+        try {
+            const result = await syncWithDatabase(providers);
+            const parts: string[] = [];
+            if (result.uploaded > 0) {
+                parts.push(`uploaded ${result.uploaded} new`);
+            }
+            if (result.pulled > 0) {
+                parts.push(`synced ${result.pulled} from database`);
+            }
+            if (result.updated > 0) {
+                parts.push(`updated ${result.updated}`);
+            }
+            const message =
+                parts.length > 0
+                    ? `API keys synced (${parts.join(", ")})`
+                    : `API keys already up to date (${result.keys.length} total)`;
+            addToast(message, "success");
+        } catch (e) {
+            const message = e instanceof Error ? e.message : "Failed to sync API keys";
+            setError(message);
+            addToast(message, "error");
+        } finally {
+            setSyncing(false);
+        }
+    };
+
     const handleSave = async () => {
         setSaving(true);
         setError(null);
         try {
             await Promise.all(providers.map((p) => settingsRepository.saveProvider(p)));
+            if (session) {
+                try {
+                    const result = await syncWithDatabase(providers);
+                    const message =
+                        result.uploaded > 0
+                            ? `Saved & uploaded ${result.uploaded} new key${result.uploaded === 1 ? "" : "s"} to database`
+                            : "API keys saved and synced";
+                    addToast(message, "success");
+                    return;
+                } catch {
+                    // Local save succeeded; fall through to local confirmation toast
+                }
+            }
             try {
                 await settingsRepository.markApiKeysSynced();
             } catch {
@@ -120,23 +286,30 @@ export default function ApiKeysPage() {
             <ToastContainer toasts={toasts} onRemove={removeToast} />
 
             {/* Navigation back and stats */}
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <Link
                     to="/generator"
                     className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-400 transition-colors hover:bg-white/[0.05] hover:text-white"
                 >
                     <ArrowLeft className="h-3.5 w-3.5 text-emerald-400" />
-                    Back to Generator
+                    Back to Metadata
                 </Link>
-                <span className="text-[11px] font-semibold text-slate-400">
-                    <span className="text-emerald-400 font-bold">{totalKeys}</span> key{totalKeys === 1 ? "" : "s"} configured across all providers
-                </span>
+                <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-400">
+                    {lastSyncedAt && (
+                        <span className="hidden sm:inline text-slate-500">
+                            Synced {formatSyncTime(lastSyncedAt)}
+                        </span>
+                    )}
+                    <span>
+                        <span className="text-emerald-400 font-bold">{totalKeys}</span> key{totalKeys === 1 ? "" : "s"} configured across all providers
+                    </span>
+                </div>
             </div>
 
             {/* Header */}
-            <header className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0c0e]/95 p-4 shadow-2xl shadow-black/40 backdrop-blur-xl">
+            <header className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0c0e]/95 p-4 shadow-2xl shadow-black/40 backdrop-blur-xl">
                 <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-400 via-teal-400 to-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/25">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-400 via-teal-400 to-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/25">
                         <Key className="h-5 w-5 text-slate-950" />
                     </div>
                     <div>
@@ -149,6 +322,16 @@ export default function ApiKeysPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => void handleSync()}
+                        disabled={syncing || saving}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.05] hover:bg-white/[0.1] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white transition-all shadow-sm disabled:opacity-60 cursor-pointer"
+                        title="Sync old keys from database and upload any new local keys"
+                    >
+                        <RefreshCw className={`h-3.5 w-3.5 text-emerald-400 ${syncing ? "animate-spin" : ""}`} />
+                        <span>{syncing ? "Syncing..." : "Sync Keys"}</span>
+                    </button>
                     {activeProvider && PROVIDER_KEY_URLS[activeProvider.name] && (
                         <a
                             href={PROVIDER_KEY_URLS[activeProvider.name]}
@@ -230,7 +413,7 @@ export default function ApiKeysPage() {
                             <button
                                 type="button"
                                 onClick={() => void handleSave()}
-                                disabled={saving}
+                                disabled={saving || syncing}
                                 className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-5 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/25 border border-emerald-300/40 disabled:opacity-60 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
                             >
                                 {saving && <Loader2 className="h-4 w-4 animate-spin text-slate-950" />}

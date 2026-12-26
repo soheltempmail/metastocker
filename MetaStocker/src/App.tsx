@@ -15,10 +15,6 @@ const GeneratorPage = lazy(() => import("@/screens/GeneratorPage"));
 const ApiKeysPage = lazy(() => import("@/screens/ApiKeysPage"));
 const LoginPage = lazy(() => import("@/screens/LoginPage"));
 const AlbumsPage = lazy(() => import("@/screens/AlbumsPage"));
-const EventsPage = lazy(() => import("@/screens/EventsPage"));
-const PromptsPage = lazy(() => import("@/screens/PromptsPage"));
-const UpscalerPage = lazy(() => import("@/screens/UpscalerPage"));
-const StockTrackerPage = lazy(() => import("@/screens/StockTrackerPage"));
 const GoogleCallbackPage = lazy(() => import("@/screens/GoogleCallbackPage"));
 const ProfilePage = lazy(() => import("@/screens/ProfilePage"));
 const SubscriptionPage = lazy(() => import("@/screens/SubscriptionPage"));
@@ -93,10 +89,6 @@ function AppLayout() {
               <Route path="/generator/api/:providerId" element={<ApiKeysPage />} />
               <Route path="/folder" element={<AlbumsPage />} />
               <Route path="/albums" element={<Navigate to="/folder" replace />} />
-              <Route path="/events" element={<EventsPage />} />
-              <Route path="/prompts" element={<PromptsPage />} />
-              <Route path="/upscaler" element={<UpscalerPage />} />
-              <Route path="/stock-tracker" element={<StockTrackerPage />} />
               <Route path="/login" element={REQUIRE_LOGIN ? <LoginPage /> : <Navigate to="/generator" replace />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/subscription" element={<SubscriptionPage />} />
