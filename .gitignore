@@ -1,24 +1,37 @@
-# sibling micro-repos — each has its own repo/remote, not tracked here
-/Events/
-/Keybridge/
-/Prompts/
-/StockTracker/
-/TagGen/
-/Upscaler/
+# dependencies
+/node_modules
 
-# safety net — never commit these anywhere
-node_modules/
-.next/
-dist/
-target/
-.vercel/
-.netlify/
+# build output
+/dist/
+/.vercel/
+/.next/
+
+# misc
+.DS_Store
+*.pem
+.claude/
+
+# debug
+npm-debug.log*
+
+# env files - NEVER push secrets
 .env
 .env*.local
+.env*.production
 .env.vercel
-*.tsbuildinfo
-*.pem
-*.zip
 
-# logs
-*.log
+# typescript
+*.tsbuildinfo
+
+# browser ghostscript assets (copied from node_modules by scripts/copy-ghostscript.mjs)
+/public/ghostscript/
+
+# dev logs
+dev-server.log
+dev-run.log
+.dev-frontend.log
+dev-err.log
+dev-out.log
+.aider*
+
+.shot-tmp/
