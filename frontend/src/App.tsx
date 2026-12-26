@@ -7,7 +7,6 @@ import AmbientGlows from "@/components/layout/AmbientGlows";
 import NotFoundContent from "@/components/ui/NotFoundContent";
 import { RoutePageSkeleton } from "@/components/ui/PageSkeletons";
 import HomePage from "@/screens/HomePage";
-import { REQUIRE_LOGIN } from "@/lib/config/features";
 
 // Lazily load pages so the initial bundle remains ultra-lightweight
 const GeneratorPage = lazy(() => import("@/screens/GeneratorPage"));
@@ -70,7 +69,7 @@ function AppLayout() {
               <Route path="/generator/api/:providerId" element={<ApiKeysPage />} />
               <Route path="/folder" element={<AlbumsPage />} />
               <Route path="/albums" element={<Navigate to="/folder" replace />} />
-              <Route path="/login" element={REQUIRE_LOGIN ? <LoginPage /> : <Navigate to="/generator" replace />} />
+              <Route path="/login" element={<LoginPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/subscription" element={<SubscriptionPage />} />
               <Route path="/support" element={<SupportPage />} />

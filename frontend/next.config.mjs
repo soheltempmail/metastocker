@@ -3,7 +3,8 @@ import path from 'path';
 import nextEnv from '@next/env';
 
 // Env files live at the repo root (one level above frontend/).
-nextEnv.loadEnvConfig(path.resolve(process.cwd(), '..'), process.env.NODE_ENV !== 'production');
+// Pass forceReload=true because Next.js already called loadEnvConfig() on frontend/.
+nextEnv.loadEnvConfig(path.resolve(process.cwd(), '..'), process.env.NODE_ENV !== 'production', console, true);
 
 // Optional Rust backend origin for local development (next dev + separate backend).
 // On Vercel the root vercel.json routes /api/* to the backend service, so no rewrite is needed.

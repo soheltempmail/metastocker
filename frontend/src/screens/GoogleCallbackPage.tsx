@@ -17,13 +17,25 @@ export default function GoogleCallbackPage() {
         }
 
         // Exchange the authorization code with the backend. The backend validates
-        // the code with Google, sets session cookies, and returns the session JSON.
+        // the code and state with Google, sets session cookies, and returns the session JSON.
         const code = searchParams.get("code");
+        const state = searchParams.get("state");
         if (code) {
-            fetch(`/api/auth/callback/google?code=${encodeURIComponent(code)}`, {
+            const params = new URLSearchParams({ code });
+            if (state) params.set("state", state);
+
+            fetch(`/api/auth/callback/google?${params.toString()}`, {
                 headers: { Accept: "application/json" },
             })
-                .then((res) => res.json())
+                .then(async (res) => {
+                    const contentType = res.headers.get("content-type") || "";
+                    if (!contentType.includes("application/json")) {
+                        throw new Error(
+                            "Authentication API is unavailable. Make sure the Rust backend is running and /api is proxied (set RUST_API_URL or use vercel dev --local)."
+                        );
+                    }
+                    return res.json();
+                })
                 .then((data) => {
                     if (data && data.token) {
                         saveSession({
@@ -44,8 +56,12 @@ export default function GoogleCallbackPage() {
                         );
                     }
                 })
-                .catch(() => {
-                    setError("Google sign-in failed. Please try again.");
+                .catch((err) => {
+                    setError(
+                        err instanceof Error && err.message
+                            ? err.message
+                            : "Google sign-in failed. Please try again."
+                    );
                 });
             return;
         }

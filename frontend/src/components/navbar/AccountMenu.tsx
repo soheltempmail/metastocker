@@ -3,7 +3,7 @@ import { useInRouterContext, useNavigate } from "react-router-dom";
 import AppLink from "@/components/ui/AppLink";
 import { ChevronDown, Coins, Crown, LifeBuoy, LogIn, LogOut, User } from "lucide-react";
 import { clearSession, saveSession, useSession, userInitials } from "@/lib/auth/session";
-import { ENFORCE_CREDITS, REQUIRE_LOGIN } from "@/lib/config/features";
+import { ENFORCE_CREDITS } from "@/lib/config/features";
 import { useTokenQuota } from "@/lib/hooks/useTokenQuota";
 
 function RouterLogoutButton({
@@ -98,7 +98,6 @@ export default function AccountMenu() {
     }, [isOpen]);
 
     if (!session) {
-        if (!REQUIRE_LOGIN) return null;
         return (
             <AppLink
                 to="/login"
