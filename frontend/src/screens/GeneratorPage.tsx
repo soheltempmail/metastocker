@@ -125,6 +125,7 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
     const [colorFilter, setColorFilter] = useState<ColorFilter>("all");
     const [isDragging, setIsDragging] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
     const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
 
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -1236,21 +1237,24 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
                                 className="w-full h-full"
                                 floatingActions={
                                     <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsConfirmOpen(true)}
-                                            disabled={files.length === 0 || providerStats.totalKeys === 0}
-                                            className="flex-1 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-3 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/25 border border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-60 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-1.5"
-                                            title={files.length === 0 ? "Upload files before generating" : providerStats.totalKeys === 0 ? "Add at least one API key to generate" : "Generate metadata for all files"}
-                                        >
-                                            <Sparkles className="w-3.5 h-3.5" />
-                                            <span>Generate All</span>
-                                        </button>
+                                        {!isExportMenuOpen && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsConfirmOpen(true)}
+                                                disabled={files.length === 0 || providerStats.totalKeys === 0}
+                                                className="flex-1 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-3 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/25 border border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-60 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-1.5"
+                                                title={files.length === 0 ? "Upload files before generating" : providerStats.totalKeys === 0 ? "Add at least one API key to generate" : "Generate metadata for all files"}
+                                            >
+                                                <Sparkles className="w-3.5 h-3.5" />
+                                                <span>Generate All</span>
+                                            </button>
+                                        )}
                                         <CSVExportMenu
                                             albumName={albumName}
                                             files={files}
                                             settings={settings}
                                             onToast={addToast}
+                                            onOpenChange={setIsExportMenuOpen}
                                         />
                                     </div>
                                 }
