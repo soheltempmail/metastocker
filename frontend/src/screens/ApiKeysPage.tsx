@@ -22,12 +22,17 @@ interface RemoteApiKey {
 interface SyncResponse {
     keys: RemoteApiKey[];
     uploaded: number;
+    deleted?: number;
     pulled: number;
     updated: number;
     syncedAt: number;
 }
 
-function mergeRemoteKeys(current: ProviderSettings[], remoteKeys: RemoteApiKey[]): ProviderSettings[] {
+function mergeRemoteKeys(
+    current: ProviderSettings[],
+    remoteKeys: RemoteApiKey[],
+    authoritative = false
+): ProviderSettings[] {
     const byProvider = new Map<string, RemoteApiKey[]>();
     for (const rk of remoteKeys) {
         const providerName = rk.provider?.trim();
@@ -45,7 +50,7 @@ function mergeRemoteKeys(current: ProviderSettings[], remoteKeys: RemoteApiKey[]
         const existing = current.find((c) => c.name === p.name) ?? emptyProvider(p.name);
         const remote = byProvider.get(p.name) ?? [];
         if (remote.length === 0) {
-            return existing;
+            return authoritative ? { ...existing, keys: [] } : existing;
         }
         const mergedKeys: ApiKey[] = remote.map((rk) => ({
             id: rk.id || crypto.randomUUID(),
@@ -164,7 +169,7 @@ export default function ApiKeysPage() {
     };
 
     const syncWithDatabase = useCallback(
-        async (sourceProviders: ProviderSettings[]): Promise<SyncResponse> => {
+        async (sourceProviders: ProviderSettings[], mode: "sync" | "replace" = "sync"): Promise<SyncResponse> => {
             const token = await getAuthToken();
             const headers: Record<string, string> = { "Content-Type": "application/json" };
             if (token) {
@@ -186,7 +191,7 @@ export default function ApiKeysPage() {
                 method: "PUT",
                 headers,
                 credentials: "same-origin",
-                body: JSON.stringify({ keys: localKeys }),
+                body: JSON.stringify({ mode, keys: localKeys }),
             });
 
             if (!res.ok) {
@@ -201,7 +206,7 @@ export default function ApiKeysPage() {
             }
 
             const data = (await res.json()) as SyncResponse;
-            const merged = mergeRemoteKeys(sourceProviders, data.keys ?? []);
+            const merged = mergeRemoteKeys(sourceProviders, data.keys ?? [], mode === "replace");
             await Promise.all(merged.map((p) => settingsRepository.saveProvider(p)));
             await settingsRepository.markApiKeysSynced();
             setProviders(merged);
@@ -251,15 +256,29 @@ export default function ApiKeysPage() {
             await Promise.all(providers.map((p) => settingsRepository.saveProvider(p)));
             if (session) {
                 try {
-                    const result = await syncWithDatabase(providers);
+                    const result = await syncWithDatabase(providers, "replace");
+                    const deleted = result.deleted ?? 0;
+                    const parts: string[] = [];
+                    if (deleted > 0) {
+                        parts.push(`removed ${deleted} old`);
+                    }
+                    if (result.uploaded > 0) {
+                        parts.push(`uploaded ${result.uploaded} new`);
+                    }
+                    if (result.updated > 0) {
+                        parts.push(`updated ${result.updated}`);
+                    }
                     const message =
-                        result.uploaded > 0
-                            ? `Saved & uploaded ${result.uploaded} new key${result.uploaded === 1 ? "" : "s"} to database`
-                            : "API keys saved and synced";
+                        parts.length > 0
+                            ? `Saved changes (${parts.join(", ")})`
+                            : "API keys saved to database";
                     addToast(message, "success");
                     return;
-                } catch {
-                    // Local save succeeded; fall through to local confirmation toast
+                } catch (e) {
+                    const message = e instanceof Error ? e.message : "Failed to save API keys to database";
+                    setError(message);
+                    addToast(`Saved locally, but database update failed: ${message}`, "error");
+                    return;
                 }
             }
             try {

@@ -68,19 +68,52 @@ const DEFAULT_SETTINGS: GeneratorSettings = {
     useMultiFrames: true,
     use4FrameGrid: false,
     singleWordKeywords: true,
-    titleLimit: 100,
-    descriptionLimit: 100,
+    titleMin: 80,
+    titleLimit: 120,
+    descriptionMin: 80,
+    descriptionLimit: 120,
+    keywordsMin: 40,
     keywordsLimit: 50,
 };
 
 
 
-export default function GeneratorPage() {
+function sleepUnthrottled(ms: number, signal?: AbortSignal): Promise<void> {
+    if (ms <= 0 || signal?.aborted) return Promise.resolve();
+    const deadline = Date.now() + ms;
+    return new Promise<void>((resolve) => {
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", finish);
+            if (typeof document !== "undefined") {
+                document.removeEventListener("visibilitychange", onVisible);
+            }
+            resolve();
+        };
+        const onVisible = () => {
+            if (Date.now() >= deadline) finish();
+        };
+        const timer = setTimeout(finish, ms);
+        signal?.addEventListener("abort", finish, { once: true });
+        if (typeof document !== "undefined") {
+            document.addEventListener("visibilitychange", onVisible);
+        }
+    });
+}
+
+interface GeneratorPageProps {
+    isActive?: boolean;
+}
+
+export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const urlAlbumName = searchParams.get("album");
-    const promptContext = searchParams.get("prompt");
-    const promptTitle = searchParams.get("promptTitle") || "Prompt from library";
+    const urlAlbumName = isActive ? searchParams.get("album") : null;
+    const promptContext = isActive ? searchParams.get("prompt") : null;
+    const promptTitle = (isActive ? searchParams.get("promptTitle") : null) || "Prompt from library";
     const { toasts, addToast, removeToast } = useToast();
     const [showPromptContext, setShowPromptContext] = useState(true);
 
@@ -122,12 +155,15 @@ export default function GeneratorPage() {
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const objectUrlsRef = useRef<Set<string>>(new Set());
     const loadedAlbumRef = useRef<string | null>(null);
+    const hasInitializedRef = useRef(false);
+    const wasActiveRef = useRef(isActive);
     const loadRequestRef = useRef(0);
     const filesRef = useRef<FileWithMetadata[]>([]);
     const dragCounterRef = useRef(0);
     const generationStateRef = useRef<GenerationState>("idle");
     const stoppedRef = useRef(false);
     const pauseResolverRef = useRef<(() => void) | null>(null);
+    const runAbortControllerRef = useRef<AbortController | null>(null);
 
     useEffect(() => {
         filesRef.current = files;
@@ -259,8 +295,9 @@ export default function GeneratorPage() {
         [addToast, revokeObjectUrl, trackObjectUrl]
     );
 
-    // Run startup checks (session -> providers/quota -> workspace folder) with a loading popup
+    // Run startup checks once on mount (session -> providers/quota -> workspace folder)
     useEffect(() => {
+        if (hasInitializedRef.current) return;
         let cancelled = false;
 
         const initialize = async () => {
@@ -287,6 +324,7 @@ export default function GeneratorPage() {
                 setWorkspaceCheckStep("workspace");
                 if (urlAlbumName) {
                     loadedAlbumRef.current = urlAlbumName;
+                    hasInitializedRef.current = true;
                     setAlbumName(urlAlbumName);
                     await loadAlbumData(urlAlbumName);
                     return;
@@ -312,6 +350,7 @@ export default function GeneratorPage() {
 
                 if (!cancelled) {
                     loadedAlbumRef.current = newName;
+                    hasInitializedRef.current = true;
                     setAlbumName(newName);
                     await loadAlbumData(newName);
                 }
@@ -326,7 +365,26 @@ export default function GeneratorPage() {
         return () => {
             cancelled = true;
         };
-    }, [urlAlbumName, loadAlbumData]);
+    }, [loadAlbumData, urlAlbumName]);
+
+    // When returning to the generator tab (while kept mounted), refresh providers and handle ?album= switches
+    useEffect(() => {
+        const becameActive = isActive && !wasActiveRef.current;
+        wasActiveRef.current = isActive;
+        if (!isActive || !hasInitializedRef.current) return;
+
+        if (becameActive) {
+            void settingsRepository
+                .getAllProviders()
+                .then((loaded) => setProviders(loaded))
+                .catch(() => {});
+        }
+        if (urlAlbumName && urlAlbumName !== loadedAlbumRef.current) {
+            loadedAlbumRef.current = urlAlbumName;
+            setAlbumName(urlAlbumName);
+            void loadAlbumData(urlAlbumName);
+        }
+    }, [isActive, urlAlbumName, loadAlbumData]);
 
     // Switching album name in the control panel
     useEffect(() => {
@@ -739,9 +797,17 @@ export default function GeneratorPage() {
 
     const handleStopGeneration = useCallback(() => {
         stoppedRef.current = true;
+        runAbortControllerRef.current?.abort();
+        runAbortControllerRef.current = null;
         pauseResolverRef.current?.();
         pauseResolverRef.current = null;
-        setStatusMessage("Stopping…");
+        generationStateRef.current = "stopped";
+        setGenerationState("stopped");
+        setGenerationProgress((prev) => ({ ...prev, state: "stopped", canResume: false }));
+        setStatusMessage("Generation stopped");
+        setCurrentFileName(undefined);
+        setActiveProvider(undefined);
+        setEtaSeconds(0);
     }, []);
 
     const handleDismissStatus = useCallback(() => {
@@ -785,10 +851,23 @@ export default function GeneratorPage() {
                     keyQueue,
                     startIndex: keyQueueIndexRef.current,
                     onKeyChange: (activeKey) => {
-                        setActiveProvider(`${activeKey.provider} (Key #${activeKey.keyIndex})`);
+                        const modelLabel =
+                            activeKey.model && activeKey.model !== "auto"
+                                ? `${activeKey.provider} • ${activeKey.model} (Key #${activeKey.keyIndex})`
+                                : `${activeKey.provider} (Key #${activeKey.keyIndex})`;
+                        setActiveProvider(modelLabel);
+                    },
+                    onModelSwitch: ({ failedModel, nextModel, reason }) => {
+                        addToast(
+                            nextModel
+                                ? `${failedModel} not working (${reason}) — switching to ${nextModel}`
+                                : `${failedModel} not working (${reason})`,
+                            "warning"
+                        );
                     },
                 });
                 keyQueueIndexRef.current = nextIndex;
+                setActiveProvider(providerUsed);
                 handleMetadataReplace(target.id, {
                     title: result.title,
                     description: result.description,
@@ -844,6 +923,9 @@ export default function GeneratorPage() {
             }
 
             stoppedRef.current = false;
+            runAbortControllerRef.current?.abort();
+            const runController = new AbortController();
+            runAbortControllerRef.current = runController;
             generationStateRef.current = "running";
             const totalKeys = keyQueue.length;
             const delayMs =
@@ -886,9 +968,23 @@ export default function GeneratorPage() {
                         keyQueue,
                         startIndex: keyQueueIndexRef.current,
                         onKeyChange: (activeKey) => {
-                            setActiveProvider(`${activeKey.provider} (Key #${activeKey.keyIndex})`);
+                            const modelLabel =
+                                activeKey.model && activeKey.model !== "auto"
+                                    ? `${activeKey.provider} • ${activeKey.model} (Key #${activeKey.keyIndex})`
+                                    : `${activeKey.provider} (Key #${activeKey.keyIndex})`;
+                            setActiveProvider(modelLabel);
                         },
+                        onModelSwitch: ({ failedModel, nextModel, reason }) => {
+                            addToast(
+                                nextModel
+                                    ? `${failedModel} not working (${reason}) — switching to ${nextModel}`
+                                    : `${failedModel} not working (${reason})`,
+                                "warning"
+                            );
+                        },
+                        signal: runController.signal,
                     });
+                    if (stoppedRef.current || runController.signal.aborted) break;
                     keyQueueIndexRef.current = nextIndex;
                     setActiveProvider(providerUsed);
 
@@ -911,6 +1007,7 @@ export default function GeneratorPage() {
                         }
                     }
                 } catch {
+                    if (stoppedRef.current || runController.signal.aborted) break;
                     failures += 1;
                 }
 
@@ -924,11 +1021,14 @@ export default function GeneratorPage() {
                     canResume: true,
                 });
 
-                if (completed < targets.length && delayMs > 0) {
-                    await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+                if (completed < targets.length && delayMs > 0 && !stoppedRef.current) {
+                    await sleepUnthrottled(delayMs, runController.signal);
                 }
             }
 
+            if (runAbortControllerRef.current === runController) {
+                runAbortControllerRef.current = null;
+            }
             const wasStopped = stoppedRef.current;
             const finalState: GenerationState = wasStopped ? "stopped" : "completed";
             generationStateRef.current = finalState;
@@ -1114,11 +1214,12 @@ export default function GeneratorPage() {
                                     onDeleteFile={(id) => void handleDeleteFile(id)}
                                     onGenerateFile={handleGenerateSingleFile}
                                     generatingFileId={singleGeneratingId}
-                                    processingFileId={isGenerating ? (files.find((f) => f.fileName === currentFileName || f.originalName === currentFileName)?.id ?? null) : null}
+                                    processingFileId={generationState === "running" ? (files.find((f) => f.fileName === currentFileName || f.originalName === currentFileName)?.id ?? null) : null}
                                     showGenerateButton={!isGenerating}
                                     apiKeyCount={providerStats.totalKeys}
                                     gridSize={gridSize}
                                     settings={settings}
+                                    activeModelName={activeProvider}
                                     topLeftControls={gridSizeControl}
                                     topRightControls={gridFilterControls}
                                 />

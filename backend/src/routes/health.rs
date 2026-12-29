@@ -1,3 +1,4 @@
+// Health route. Reports that the API and Supabase config respond.
 use crate::response::{Resp, json, method_not_allowed};
 use crate::supabase;
 use axum::http::Method;
@@ -8,6 +9,7 @@ pub async fn handler(method: Method) -> Resp {
         return method_not_allowed("GET");
     }
 
+    // Check Supabase with a tiny query; report offline when not configured.
     let database = if supabase::is_configured() {
         match supabase::count("users", "select=id&limit=1").await {
             Ok(_) => "connected".to_string(),

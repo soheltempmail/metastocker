@@ -18,11 +18,16 @@ import {
     createGridFromBlobs,
     isVectorFile,
 } from "@/lib/media";
-import { buildMetadataPrompt } from "./promptBuilder";
+import {
+    buildMetadataPrompt,
+    buildRefinementPrompt,
+    computeLengthTargets,
+} from "./promptBuilder";
 import {
     buildKeyQueue,
     fetchGeminiModels,
     getNextHealthyKey,
+    markKeyHealthy,
     markKeyRateLimited,
     markKeyInvalid,
 } from "./keyRotation";
@@ -30,13 +35,88 @@ import { DEFAULT_GEMINI_AUTO_MODELS, RETIRED_GEMINI_MODEL_PATTERN } from "@/lib/
 import { resampleImageBlobForAI } from "@/lib/wasm/stockEngine";
 
 /**
- * Truncates text at the last word boundary before the specified character limit.
+ * Truncates text at the last word boundary before the specified character limit
+ * and strips dangling punctuation/quotes left by clipping.
  */
 function truncateAtWord(text: string, limit: number): string {
-    if (!text || text.length <= limit) return text;
-    const clipped = text.slice(0, limit);
+    const normalized = text.replace(/\s+/g, " ").replace(/^["']+|["']+$/g, "").trim();
+    if (!normalized) return "";
+    if (normalized.length <= limit) {
+        return normalized.replace(/[,;:\s-]+$/, "").trim();
+    }
+    const clipped = normalized.slice(0, limit);
     const lastSpace = clipped.lastIndexOf(" ");
-    return (lastSpace > 0 ? clipped.slice(0, lastSpace) : clipped).trimEnd();
+    const cut = (lastSpace > 0 ? clipped.slice(0, lastSpace) : clipped).trimEnd();
+    return cut.replace(/[,;:\s-]+$/, "").trim();
+}
+
+function splitKeywords(keywords: string): string[] {
+    return keywords
+        .split(",")
+        .map((k) => k.trim())
+        .filter(Boolean);
+}
+
+function getMetadataRequirementIssues(
+    result: ProcessingResult,
+    settings: GeneratorSettings
+): string[] {
+    const issues: string[] = [];
+    const titleLimit = settings.titleLimit || 120;
+    const descLimit = settings.descriptionLimit || 120;
+    const keywordsLimit = Math.min(Math.max(settings.keywordsLimit || 50, 3), 50);
+
+    const titleTarget = computeLengthTargets(titleLimit, 120, settings.titleMin);
+    const descTarget = computeLengthTargets(descLimit, 120, settings.descriptionMin);
+    const minKeywords = Math.min(
+        keywordsLimit,
+        Math.max(3, Math.round(settings.keywordsMin ?? keywordsLimit * 0.8))
+    );
+
+    const titleLen = result.title.trim().length;
+    const descLen = result.description.trim().length;
+    const kwCount = splitKeywords(result.keywords).length;
+
+    if (titleLen < titleTarget.min) {
+        issues.push(
+            `Title is only ${titleLen} characters; rewrite it strictly from the image to be ${titleTarget.min}–${titleTarget.max} characters (~${titleTarget.minWords}–${titleTarget.maxWords} words).`
+        );
+    }
+    if (descLen < descTarget.min) {
+        issues.push(
+            `Description is only ${descLen} characters; expand it accurately to ${descTarget.min}–${descTarget.max} characters (~${descTarget.minWords}–${descTarget.maxWords} words).`
+        );
+    }
+    if (kwCount < minKeywords) {
+        issues.push(
+            `Only ${kwCount} keywords were returned; provide ${minKeywords}–${keywordsLimit} unique relevant ${settings.singleWordKeywords ? "single-word " : ""}keywords.`
+        );
+    }
+    return issues;
+}
+
+function scoreMetadataFit(result: ProcessingResult, settings: GeneratorSettings): number {
+    const titleLimit = settings.titleLimit || 120;
+    const descLimit = settings.descriptionLimit || 120;
+    const keywordsLimit = Math.min(Math.max(settings.keywordsLimit || 50, 3), 50);
+
+    const titleTarget = computeLengthTargets(titleLimit, 120, settings.titleMin);
+    const descTarget = computeLengthTargets(descLimit, 120, settings.descriptionMin);
+    const minKeywords = Math.min(
+        keywordsLimit,
+        Math.max(3, Math.round(settings.keywordsMin ?? keywordsLimit * 0.8))
+    );
+
+    const scoreRange = (val: number, min: number, max: number) => {
+        if (val >= min && val <= max) return 1;
+        if (val < min) return Math.max(0, val / Math.max(1, min));
+        return Math.max(0, 1 - (val - max) / Math.max(1, max));
+    };
+
+    const titleScore = scoreRange(result.title.trim().length, titleTarget.min, titleTarget.max);
+    const descScore = scoreRange(result.description.trim().length, descTarget.min, descTarget.max);
+    const kwScore = scoreRange(splitKeywords(result.keywords).length, minKeywords, keywordsLimit);
+    return titleScore * 0.45 + descScore * 0.3 + kwScore * 0.25;
 }
 
 /**
@@ -66,13 +146,13 @@ export function cleanAndParseMetadataResponse(
     const parsed = JSON.parse(jsonString);
 
     // Title processing
-    const rawTitle = String(parsed.title || "").trim();
-    const titleLimit = settings.titleLimit || 100;
+    const rawTitle = String(parsed.title || "").trim().replace(/\.+$/, "");
+    const titleLimit = settings.titleLimit || 120;
     const title = truncateAtWord(rawTitle, titleLimit);
 
     // Description processing
     const rawDesc = String(parsed.description || "").trim();
-    const descLimit = settings.descriptionLimit || 100;
+    const descLimit = settings.descriptionLimit || 120;
     const description = truncateAtWord(rawDesc, descLimit);
 
     // Keywords processing: handle string or array
@@ -220,12 +300,150 @@ function normalizeGeminiModel(m?: string): string {
     return cleaned;
 }
 
-let geminiAutoModelCursor = 0;
+const PREFERRED_GEMINI_MODEL_KEY = "taggen_gemini_preferred_model";
+const GEMINI_MODEL_COOLDOWNS_KEY = "taggen_gemini_model_cooldowns";
+
+const MODEL_NOT_FOUND_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours
+const MODEL_RATE_LIMIT_COOLDOWN_MS = 2 * 60 * 1000; // 2 minutes
+const MODEL_TRANSIENT_COOLDOWN_MS = 60 * 1000; // 60 seconds
+const MODEL_PROBE_TIMEOUT_MS = 3000; // 3s fast failover when probing an unproven model
+const MODEL_REQUEST_TIMEOUT_MS = 25000; // 25s normal timeout for remembered/explicit models
+
+let preferredGeminiModelCache: string | null | undefined;
+let geminiModelCooldownsCache: Record<string, number> | null = null;
+
+function readPreferredGeminiModel(): string | null {
+    if (preferredGeminiModelCache !== undefined) return preferredGeminiModelCache;
+    try {
+        const saved = typeof localStorage !== "undefined" ? localStorage.getItem(PREFERRED_GEMINI_MODEL_KEY) : null;
+        const cleaned = saved?.trim() || null;
+        preferredGeminiModelCache =
+            cleaned && !RETIRED_GEMINI_MODEL_PATTERN.test(cleaned) ? cleaned : null;
+    } catch {
+        preferredGeminiModelCache = null;
+    }
+    return preferredGeminiModelCache;
+}
+
+function readGeminiModelCooldowns(): Record<string, number> {
+    if (geminiModelCooldownsCache) return geminiModelCooldownsCache;
+    try {
+        const raw = typeof localStorage !== "undefined" ? localStorage.getItem(GEMINI_MODEL_COOLDOWNS_KEY) : null;
+        const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+        geminiModelCooldownsCache = parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+        geminiModelCooldownsCache = {};
+    }
+    return geminiModelCooldownsCache;
+}
+
+function persistGeminiModelCooldowns(map: Record<string, number>): void {
+    try {
+        if (typeof localStorage !== "undefined") {
+            localStorage.setItem(GEMINI_MODEL_COOLDOWNS_KEY, JSON.stringify(map));
+        }
+    } catch {
+        // ignore storage quota / private mode errors
+    }
+}
+
+function rememberWorkingGeminiModel(model: string): void {
+    const cleaned = model.trim();
+    if (!cleaned || RETIRED_GEMINI_MODEL_PATTERN.test(cleaned)) return;
+    preferredGeminiModelCache = cleaned;
+    try {
+        if (typeof localStorage !== "undefined") {
+            localStorage.setItem(PREFERRED_GEMINI_MODEL_KEY, cleaned);
+        }
+    } catch {
+        // ignore storage errors
+    }
+    const cooldowns = readGeminiModelCooldowns();
+    if (cooldowns[cleaned]) {
+        delete cooldowns[cleaned];
+        persistGeminiModelCooldowns(cooldowns);
+    }
+}
+
+function markGeminiModelFailed(model: string, cooldownMs: number, clearPreferred = false): void {
+    const cooldowns = readGeminiModelCooldowns();
+    cooldowns[model] = Date.now() + cooldownMs;
+    persistGeminiModelCooldowns(cooldowns);
+    if (clearPreferred && preferredGeminiModelCache === model) {
+        preferredGeminiModelCache = null;
+        try {
+            if (typeof localStorage !== "undefined") {
+                localStorage.removeItem(PREFERRED_GEMINI_MODEL_KEY);
+            }
+        } catch {
+            // ignore storage errors
+        }
+    }
+}
+
+function getGeminiModelPriorityAsc(id: string): number {
+    const lower = id.toLowerCase();
+    const isPaid = lower.includes("pro") || lower.includes("carbon") || lower.includes("neon");
+    const isLite = lower.includes("lite");
+    const isAlias = lower.endsWith("-latest");
+
+    // Put free models strictly before paid models
+    let score = isPaid ? 1000 : 0;
+    // Within free models, start from lowest/lightest (lite -> older/standard flash -> helium/latest)
+    if (isLite) score -= 50;
+    if (lower === "gemini-helium") score += 450;
+    else if (lower === "gemini-4-neon") score += 420;
+    else if (lower === "gemini-4-carbon") score += 440;
+    else {
+        const versionMatch = lower.match(/^gemini-(\d+(?:\.\d+)?)/);
+        const version = versionMatch ? parseFloat(versionMatch[1]) : isAlias ? 3.95 : 3.5;
+        score += version * 100;
+    }
+    if (isAlias) score += 10;
+    return score;
+}
+
+function isGeminiModelCoolingDown(model: string): boolean {
+    const cooldowns = readGeminiModelCooldowns();
+    const until = cooldowns[model];
+    if (!until) return false;
+    if (Date.now() >= until) {
+        delete cooldowns[model];
+        persistGeminiModelCooldowns(cooldowns);
+        return false;
+    }
+    return true;
+}
+
+function extractShortErrorReason(status: number, errText: string): string {
+    if (status === 404) return "404 unavailable";
+    if (status === 429) return "429 rate limited";
+    if (status === 503) return "503 overloaded";
+    if (status === 500) return "500 server error";
+    let detail = "";
+    try {
+        const parsed = JSON.parse(errText) as { error?: { message?: string } };
+        detail = parsed?.error?.message?.trim() || "";
+    } catch {
+        detail = errText.trim();
+    }
+    const clean = (detail || `HTTP ${status}`).replace(/\s+/g, " ");
+    return clean.length > 80 ? `${clean.slice(0, 77)}…` : clean;
+}
+
+export interface ModelSwitchInfo {
+    provider: string;
+    failedModel: string;
+    nextModel?: string;
+    reason: string;
+}
 
 /**
  * Resolves the ordered list of Gemini candidate models to try.
- * In "auto" mode, discovers live models from the key (cached) and rotates
- * the starting model so requests spread evenly across active models.
+ * In "auto" mode:
+ * - If a working model is already remembered, always try it FIRST.
+ * - On first run (no remembered model yet), start from the lowest/lightest free model.
+ * - Skip recently failed models until their cooldown expires, trying them last as fallback.
  */
 async function getGeminiCandidateModels(apiKey: string, modelName?: string): Promise<string[]> {
     const isAuto = !modelName || modelName === "auto";
@@ -233,6 +451,7 @@ async function getGeminiCandidateModels(apiKey: string, modelName?: string): Pro
         return [normalizeGeminiModel(modelName)];
     }
 
+    const preferred = readPreferredGeminiModel();
     let discovered: string[] = [];
     try {
         const live = await fetchGeminiModels(apiKey);
@@ -241,17 +460,41 @@ async function getGeminiCandidateModels(apiKey: string, modelName?: string): Pro
         // Fallback to curated active default list
     }
 
+    const rawPool = [
+        ...(preferred ? [preferred] : []),
+        ...discovered,
+        ...DEFAULT_GEMINI_AUTO_MODELS,
+    ];
     const pool = Array.from(
-        new Set([...discovered, ...DEFAULT_GEMINI_AUTO_MODELS].filter((m) => !RETIRED_GEMINI_MODEL_PATTERN.test(m)))
+        new Set(rawPool.filter((m) => !RETIRED_GEMINI_MODEL_PATTERN.test(m)))
     );
 
-    if (pool.length > 0) {
-        const start = geminiAutoModelCursor % pool.length;
-        geminiAutoModelCursor = (geminiAutoModelCursor + 1) % pool.length;
-        return [...pool.slice(start), ...pool.slice(0, start)];
+    if (pool.length === 0) {
+        return [DEFAULT_GEMINI_AUTO_MODELS[0]];
     }
 
-    return [DEFAULT_GEMINI_AUTO_MODELS[0]];
+    // Sort lowest/lightest free models first so initial discovery avoids hitting heavy/paid models
+    const sortedAsc = [...pool].sort(
+        (a, b) => getGeminiModelPriorityAsc(a) - getGeminiModelPriorityAsc(b)
+    );
+
+    const healthy: string[] = [];
+    const cooling: string[] = [];
+    for (const model of sortedAsc) {
+        if (isGeminiModelCoolingDown(model)) {
+            cooling.push(model);
+        } else {
+            healthy.push(model);
+        }
+    }
+
+    // Lock onto the remembered working model first every time (as long as it isn't cooling down)
+    if (preferred && healthy.includes(preferred)) {
+        const rest = healthy.filter((m) => m !== preferred);
+        return [preferred, ...rest, ...cooling];
+    }
+
+    return [...healthy, ...cooling];
 }
 
 /**
@@ -263,39 +506,63 @@ async function callGemini(
     base64Images: string[],
     mimeTypes: string[],
     prompt: string,
-    settings: GeneratorSettings
+    settings: GeneratorSettings,
+    onModelChange?: (model: string) => void,
+    onModelSwitch?: (info: ModelSwitchInfo) => void,
+    signal?: AbortSignal
 ): Promise<ProcessingResult> {
     const candidateModels = await getGeminiCandidateModels(apiKey, modelName);
+    const isAuto = !modelName || modelName === "auto";
+    const preferred = readPreferredGeminiModel();
 
     let lastError: Error | null = null;
 
-    for (const model of candidateModels) {
+    for (let i = 0; i < candidateModels.length; i++) {
+        if (signal?.aborted) {
+            throw new DOMException("Generation stopped", "AbortError");
+        }
+        const model = candidateModels[i];
+        const nextModel = candidateModels[i + 1];
+        onModelChange?.(model);
+        const shouldFastProbe = isAuto && Boolean(nextModel) && preferred !== model;
+        const timeoutMs = shouldFastProbe ? MODEL_PROBE_TIMEOUT_MS : MODEL_REQUEST_TIMEOUT_MS;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const onOuterAbort = () => controller.abort();
+        signal?.addEventListener("abort", onOuterAbort, { once: true });
         try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const imageParts = base64Images.map((base64, i) => ({
+            const imageParts = base64Images.map((base64, idx) => ({
                 inlineData: {
-                    mimeType: mimeTypes[i] || "image/jpeg",
+                    mimeType: mimeTypes[idx] || "image/jpeg",
                     data: base64,
                 },
             }));
 
-            const response = await fetch(url, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    contents: [
-                        {
-                            role: "user",
-                            parts: [{ text: prompt }, ...imageParts],
+            let response: Response;
+            try {
+                response = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [
+                            {
+                                role: "user",
+                                parts: [{ text: prompt }, ...imageParts],
+                            },
+                        ],
+                        generationConfig: {
+                            temperature: 0.3,
+                            maxOutputTokens: 2048,
+                            responseMimeType: "application/json",
                         },
-                    ],
-                    generationConfig: {
-                        temperature: 0.3,
-                        maxOutputTokens: 2048,
-                        responseMimeType: "application/json",
-                    },
-                }),
-            });
+                    }),
+                    signal: controller.signal,
+                });
+            } finally {
+                clearTimeout(timer);
+                signal?.removeEventListener("abort", onOuterAbort);
+            }
 
             if (!response.ok) {
                 const errText = await response.text().catch(() => "");
@@ -309,28 +576,71 @@ async function callGemini(
                     throw new Error("Invalid Gemini API key");
                 }
                 if (status === 404 || status === 429 || status === 503 || status === 500) {
-                    // Try next active model if available
-                    lastError = new Error(`Gemini (${model}) ${status}: ${errText.slice(0, 120)}`);
+                    const reason = extractShortErrorReason(status, errText);
+                    const cooldownMs =
+                        status === 404
+                            ? MODEL_NOT_FOUND_COOLDOWN_MS
+                            : status === 429
+                              ? MODEL_RATE_LIMIT_COOLDOWN_MS
+                              : MODEL_TRANSIENT_COOLDOWN_MS;
+                    markGeminiModelFailed(model, cooldownMs, status === 404);
+                    if (nextModel) {
+                        onModelSwitch?.({
+                            provider: "Gemini",
+                            failedModel: model,
+                            nextModel,
+                            reason,
+                        });
+                    }
+                    lastError = new Error(`Gemini (${model}) ${reason}`);
                     continue;
                 }
-                throw new Error(`Gemini API error (${status}): ${errText.slice(0, 120)}`);
+                throw new Error(`Gemini API error (${status}): ${extractShortErrorReason(status, errText)}`);
             }
 
             const data = await response.json();
             const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
             if (!text) {
+                markGeminiModelFailed(model, MODEL_TRANSIENT_COOLDOWN_MS);
+                if (nextModel) {
+                    onModelSwitch?.({
+                        provider: "Gemini",
+                        failedModel: model,
+                        nextModel,
+                        reason: "empty response",
+                    });
+                }
                 lastError = new Error(`Empty response from Gemini (${model})`);
                 continue;
             }
 
             const result = cleanAndParseMetadataResponse(text, settings);
             result.modelUsed = model;
+            rememberWorkingGeminiModel(model);
             return result;
         } catch (err: any) {
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", onOuterAbort);
+            if (signal?.aborted) {
+                throw new DOMException("Generation stopped", "AbortError");
+            }
             if (err?.message?.includes("Invalid Gemini API key")) {
                 throw err;
             }
-            lastError = err;
+            const isTimeout = err?.name === "AbortError" || String(err).toLowerCase().includes("aborted");
+            const reason = isTimeout
+                ? `no response after ${Math.round(timeoutMs / 1000)}s`
+                : String(err?.message || err).slice(0, 80);
+            markGeminiModelFailed(model, MODEL_TRANSIENT_COOLDOWN_MS);
+            if (nextModel) {
+                onModelSwitch?.({
+                    provider: "Gemini",
+                    failedModel: model,
+                    nextModel,
+                    reason,
+                });
+            }
+            lastError = new Error(isTimeout ? `Gemini (${model}) ${reason}` : reason);
         }
     }
 
@@ -346,7 +656,8 @@ async function callOpenAI(
     base64Images: string[],
     mimeTypes: string[],
     prompt: string,
-    settings: GeneratorSettings
+    settings: GeneratorSettings,
+    signal?: AbortSignal
 ): Promise<ProcessingResult> {
     const model = (modelName || "gpt-4o-mini").replace(/^openai\//, "");
     const imageContents = base64Images.map((base64, i) => ({
@@ -375,6 +686,7 @@ async function callOpenAI(
             temperature: 0.3,
             max_tokens: 2048,
         }),
+        signal,
     });
 
     if (!response.ok) {
@@ -401,7 +713,8 @@ async function callOpenRouter(
     base64Images: string[],
     mimeTypes: string[],
     prompt: string,
-    settings: GeneratorSettings
+    settings: GeneratorSettings,
+    signal?: AbortSignal
 ): Promise<ProcessingResult> {
     const model = modelName || "openrouter/free";
     const imageContents = base64Images.map((base64, i) => ({
@@ -430,6 +743,7 @@ async function callOpenRouter(
             temperature: 0.3,
             max_tokens: 2048,
         }),
+        signal,
     });
 
     if (!response.ok) {
@@ -456,7 +770,8 @@ async function callMistral(
     base64Images: string[],
     mimeTypes: string[],
     prompt: string,
-    settings: GeneratorSettings
+    settings: GeneratorSettings,
+    signal?: AbortSignal
 ): Promise<ProcessingResult> {
     const model = (modelName || "pixtral-12b-2409").replace(/^mistral\//, "");
     const imageContents = base64Images.map((base64, i) => ({
@@ -484,6 +799,7 @@ async function callMistral(
             temperature: 0.3,
             max_tokens: 2048,
         }),
+        signal,
     });
 
     if (!response.ok) {
@@ -510,7 +826,8 @@ async function callGroq(
     base64Images: string[],
     mimeTypes: string[],
     prompt: string,
-    settings: GeneratorSettings
+    settings: GeneratorSettings,
+    signal?: AbortSignal
 ): Promise<ProcessingResult> {
     const model = (modelName || "llama-3.2-11b-vision-preview").replace(/^groq\//, "");
     const imageContents = base64Images.map((base64, i) => ({
@@ -538,6 +855,7 @@ async function callGroq(
             temperature: 0.3,
             max_tokens: 2048,
         }),
+        signal,
     });
 
     if (!response.ok) {
@@ -590,11 +908,11 @@ export function buildLocalMetadata(
     return {
         title: truncateAtWord(
             `${subject} in a modern commercial high quality setting`,
-            settings.titleLimit || 100
+            settings.titleLimit || 120
         ),
         description: truncateAtWord(
             `High resolution commercial stock photograph depicting ${subject}. Professional composition with clean ambient lighting and crisp details.`,
-            settings.descriptionLimit || 100
+            settings.descriptionLimit || 120
         ),
         keywords: keywords.join(", "),
     };
@@ -609,6 +927,8 @@ export interface GenerateMetadataOptions {
     keyQueue: ActiveKey[];
     startIndex?: number;
     onKeyChange?: (activeKey: ActiveKey) => void;
+    onModelSwitch?: (info: ModelSwitchInfo) => void;
+    signal?: AbortSignal;
 }
 
 /**
@@ -618,6 +938,91 @@ export interface GenerateMetadataOptions {
  * it marks the key, immediately advances to the next key in the rotation, and retries.
  * If all keys fail or no keys are configured, falls back gracefully to the local engine.
  */
+async function invokeProvider(
+    activeKey: ActiveKey,
+    base64Images: string[],
+    mimeTypes: string[],
+    prompt: string,
+    settings: GeneratorSettings,
+    onModelChange?: (model: string) => void,
+    onModelSwitch?: (info: ModelSwitchInfo) => void,
+    signal?: AbortSignal
+): Promise<ProcessingResult> {
+    switch (activeKey.provider) {
+        case "Gemini":
+            return callGemini(
+                activeKey.key,
+                activeKey.model || "auto",
+                base64Images,
+                mimeTypes,
+                prompt,
+                settings,
+                onModelChange,
+                onModelSwitch,
+                signal
+            );
+
+        case "OpenAI": {
+            const model = (activeKey.model || "gpt-4o-mini").replace(/^openai\//, "");
+            onModelChange?.(model);
+            return callOpenAI(
+                activeKey.key,
+                model,
+                base64Images,
+                mimeTypes,
+                prompt,
+                settings,
+                signal
+            );
+        }
+
+        case "OpenRouter": {
+            const model = activeKey.model || "openrouter/free";
+            onModelChange?.(model);
+            return callOpenRouter(
+                activeKey.key,
+                model,
+                base64Images,
+                mimeTypes,
+                prompt,
+                settings,
+                signal
+            );
+        }
+
+        case "Mistral AI": {
+            const model = (activeKey.model || "pixtral-12b-2409").replace(/^mistral\//, "");
+            onModelChange?.(model);
+            return callMistral(
+                activeKey.key,
+                model,
+                base64Images,
+                mimeTypes,
+                prompt,
+                settings,
+                signal
+            );
+        }
+
+        case "Groq Cloud": {
+            const model = (activeKey.model || "llama-3.2-11b-vision-preview").replace(/^groq\//, "");
+            onModelChange?.(model);
+            return callGroq(
+                activeKey.key,
+                model,
+                base64Images,
+                mimeTypes,
+                prompt,
+                settings,
+                signal
+            );
+        }
+
+        default:
+            throw new Error(`Unsupported provider: ${activeKey.provider}`);
+    }
+}
+
 export async function generateMetadataForFile(
     options: GenerateMetadataOptions
 ): Promise<{
@@ -634,6 +1039,8 @@ export async function generateMetadataForFile(
         keyQueue,
         startIndex = 0,
         onKeyChange,
+        onModelSwitch,
+        signal,
     } = options;
 
     if (!keyQueue || keyQueue.length === 0) {
@@ -655,37 +1062,48 @@ export async function generateMetadataForFile(
         base64Images = payload.base64Images;
         mimeTypes = payload.mimeTypes;
         isTransparentPng = payload.isTransparentPng;
-    } catch {
+    } catch (err: any) {
         // Fall back to local metadata if media cannot be read
         return {
             result: buildLocalMetadata(file, settings, promptContext),
             providerUsed: "Local Stock Engine",
             nextIndex: startIndex,
+            fallbackError: err?.message || "Could not read media file data",
         };
     }
 
-    const prompt = buildMetadataPrompt({
+    const includeContext = Boolean(settings.useMetadataContext);
+    const effectiveFilename = includeContext ? (file.originalName || file.fileName) : undefined;
+    const effectivePromptContext = includeContext ? promptContext : null;
+
+    const promptOptions = {
+        keywordsMin: settings.keywordsMin,
         keywordsLimit: settings.keywordsLimit,
         singleWordKeywords: settings.singleWordKeywords,
-        useMetadataContext: settings.useMetadataContext,
+        useMetadataContext: includeContext,
+        titleMin: settings.titleMin,
         titleLimit: settings.titleLimit,
+        descriptionMin: settings.descriptionMin,
         descriptionLimit: settings.descriptionLimit,
-        filename: file.originalName || file.fileName,
-        promptContext,
+        filename: effectiveFilename,
+        promptContext: effectivePromptContext,
         isTransparentPng,
         isMultiFrame: settings.useMultiFrames || settings.use4FrameGrid,
-    });
+    };
+    const prompt = buildMetadataPrompt(promptOptions);
 
     let attempts = 0;
     const maxAttempts = keyQueue.length;
+    const triedKeys = new Set<string>();
     let currentIndex = startIndex;
     let lastErrorMessage = "";
 
     while (attempts < maxAttempts) {
-        const healthyKeyInfo = getNextHealthyKey(keyQueue, currentIndex);
+        const healthyKeyInfo = getNextHealthyKey(keyQueue, currentIndex, triedKeys);
         if (!healthyKeyInfo) break;
 
         const { activeKey, index: nextCandidateIndex } = healthyKeyInfo;
+        triedKeys.add(`${activeKey.provider}:${activeKey.key.trim()}`);
         currentIndex = nextCandidateIndex;
         attempts++;
 
@@ -693,67 +1111,61 @@ export async function generateMetadataForFile(
             onKeyChange(activeKey);
         }
 
+        let lastTriedModel = activeKey.model || activeKey.provider;
         try {
-            let res: ProcessingResult;
-            switch (activeKey.provider) {
-                case "Gemini":
-                    res = await callGemini(
-                        activeKey.key,
-                        activeKey.model || "auto",
+            const reportModel = (model: string) => {
+                lastTriedModel = model;
+                if (onKeyChange) {
+                    onKeyChange({ ...activeKey, model });
+                }
+            };
+            let res = await invokeProvider(
+                activeKey,
+                base64Images,
+                mimeTypes,
+                prompt,
+                settings,
+                reportModel,
+                onModelSwitch,
+                signal
+            );
+
+            // One targeted refinement pass if the model fell short of Control Panel limits
+            const issues = signal?.aborted ? [] : getMetadataRequirementIssues(res, settings);
+            if (issues.length > 0) {
+                try {
+                    const refinedPrompt = buildRefinementPrompt({
+                        ...promptOptions,
+                        previousTitle: res.title,
+                        previousDescription: res.description,
+                        previousKeywords: splitKeywords(res.keywords),
+                        issues,
+                    });
+                    const refinedKey = res.modelUsed
+                        ? { ...activeKey, model: res.modelUsed }
+                        : activeKey;
+                    const refined = await invokeProvider(
+                        refinedKey,
                         base64Images,
                         mimeTypes,
-                        prompt,
-                        settings
+                        refinedPrompt,
+                        settings,
+                        reportModel,
+                        onModelSwitch,
+                        signal
                     );
-                    break;
-
-                case "OpenAI":
-                    res = await callOpenAI(
-                        activeKey.key,
-                        activeKey.model || "gpt-4o-mini",
-                        base64Images,
-                        mimeTypes,
-                        prompt,
-                        settings
-                    );
-                    break;
-
-                case "OpenRouter":
-                    res = await callOpenRouter(
-                        activeKey.key,
-                        activeKey.model || "openrouter/free",
-                        base64Images,
-                        mimeTypes,
-                        prompt,
-                        settings
-                    );
-                    break;
-
-                case "Mistral AI":
-                    res = await callMistral(
-                        activeKey.key,
-                        activeKey.model || "pixtral-12b-2409",
-                        base64Images,
-                        mimeTypes,
-                        prompt,
-                        settings
-                    );
-                    break;
-
-                case "Groq Cloud":
-                    res = await callGroq(
-                        activeKey.key,
-                        activeKey.model || "llama-3.2-11b-vision-preview",
-                        base64Images,
-                        mimeTypes,
-                        prompt,
-                        settings
-                    );
-                    break;
-
-                default:
-                    throw new Error(`Unsupported provider: ${activeKey.provider}`);
+                    if (scoreMetadataFit(refined, settings) > scoreMetadataFit(res, settings)) {
+                        res = {
+                            ...refined,
+                            modelUsed: refined.modelUsed || res.modelUsed,
+                        };
+                    }
+                } catch {
+                    // Keep the valid first response if refinement fails or stop was requested
+                }
             }
+
+            markKeyHealthy(activeKey.provider, activeKey.key);
 
             return {
                 result: res,
@@ -763,6 +1175,9 @@ export async function generateMetadataForFile(
                 nextIndex: currentIndex,
             };
         } catch (err: any) {
+            if (signal?.aborted) {
+                throw new DOMException("Generation stopped", "AbortError");
+            }
             const rawMsg = err?.message || String(err);
             lastErrorMessage = rawMsg;
             const errStr = rawMsg.toLowerCase();
@@ -781,6 +1196,20 @@ export async function generateMetadataForFile(
                 markKeyInvalid(activeKey.provider, activeKey.key);
             }
 
+            if (attempts < maxAttempts && onModelSwitch) {
+                const nextKeyInfo = getNextHealthyKey(keyQueue, currentIndex, triedKeys);
+                const nextLabel = nextKeyInfo
+                    ? `${nextKeyInfo.activeKey.provider} (Key #${nextKeyInfo.activeKey.keyIndex})`
+                    : undefined;
+                const cleanReason = rawMsg.replace(/\s+/g, " ");
+                onModelSwitch({
+                    provider: activeKey.provider,
+                    failedModel: lastTriedModel,
+                    nextModel: nextLabel,
+                    reason: cleanReason.length > 80 ? `${cleanReason.slice(0, 77)}…` : cleanReason,
+                });
+            }
+
             // Continue while loop to try next key in queue
         }
     }
@@ -790,6 +1219,8 @@ export async function generateMetadataForFile(
         result: buildLocalMetadata(file, settings, promptContext),
         providerUsed: "Local Stock Engine",
         nextIndex: currentIndex,
-        fallbackError: lastErrorMessage || "All configured AI provider keys failed",
+        fallbackError:
+            lastErrorMessage ||
+            "All configured API keys are marked invalid or unavailable — test or replace them in API Keys",
     };
 }

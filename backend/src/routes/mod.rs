@@ -1,3 +1,4 @@
+// Router setup. Builds the Axum app and maps /api/* paths to handlers.
 pub mod admin;
 pub mod auth;
 pub mod health;
@@ -11,16 +12,19 @@ use axum::routing::any;
 pub fn app() -> Router {
     Router::new()
         .route("/api/health", any(health::handler))
+        // Auth routes.
         .route("/api/auth/register", any(auth::register))
         .route("/api/auth/login", any(auth::login))
         .route("/api/auth/logout", any(auth::logout))
         .route("/api/auth/me", any(auth::me))
         .route("/api/auth/callback/google", any(auth::google_callback))
+        // User routes.
         .route("/api/user/profile", any(user::profile))
         .route("/api/user/tier-limits", any(user::tier_limits))
         .route("/api/user/token-quota", any(user::token_quota))
         .route("/api/user/token-quota/consume", any(user::token_quota_consume))
         .route("/api/user/api-keys", any(user::api_keys))
+        // Admin routes.
         .route("/api/admin/admins", any(admin::admins))
         .route("/api/admin/login", any(admin::login))
         .route("/api/admin/me", any(admin::me))

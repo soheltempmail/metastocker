@@ -1,3 +1,4 @@
+// Daily token quota. Reads, signs, and verifies the quota JWT cookie.
 use crate::auth::read_cookie;
 use crate::jwt::{now_secs, sign_jwt, verify_jwt};
 use crate::response::header_value;
@@ -20,10 +21,12 @@ pub struct TokenQuotaClaims {
     pub exp: i64,
 }
 
+// Date helper for the daily quota window.
 pub fn today_utc() -> String {
     chrono::Utc::now().format("%Y-%m-%d").to_string()
 }
 
+// Read the quota token from the body, a header, or a cookie.
 pub fn read_quota_jwt(headers: &HeaderMap, body_jwt: Option<&Value>) -> Option<String> {
     if let Some(token) = body_jwt.and_then(|v| v.as_str()) {
         let token = token.trim();
@@ -40,6 +43,7 @@ pub fn read_quota_jwt(headers: &HeaderMap, body_jwt: Option<&Value>) -> Option<S
     read_cookie(headers, TOKEN_QUOTA_COOKIE)
 }
 
+// Only quota tokens are accepted here.
 pub fn verify_quota_jwt(token: Option<&str>) -> Option<TokenQuotaClaims> {
     let token = token?;
     let claims = verify_jwt::<TokenQuotaClaims>(token)?;
@@ -50,6 +54,7 @@ pub fn verify_quota_jwt(token: Option<&str>) -> Option<TokenQuotaClaims> {
     }
 }
 
+// Build new claims for today.
 pub fn create_quota_claims(sub: &str, tier: &str, daily_limit: i64) -> TokenQuotaClaims {
     TokenQuotaClaims {
         sub: sub.to_string(),
@@ -62,6 +67,7 @@ pub fn create_quota_claims(sub: &str, tier: &str, daily_limit: i64) -> TokenQuot
     }
 }
 
+// Response body returned to the client.
 pub fn build_quota_response(claims: &TokenQuotaClaims, token_jwt: &str) -> Value {
     let is_unlimited = claims.limit < 0;
     let remaining = if is_unlimited {
@@ -81,6 +87,7 @@ pub fn build_quota_response(claims: &TokenQuotaClaims, token_jwt: &str) -> Value
     })
 }
 
+// Sign the claims and build the cookie value.
 pub fn sign_quota(claims: &TokenQuotaClaims) -> Result<String, String> {
     let value = serde_json::to_value(claims).map_err(|e| e.to_string())?;
     sign_jwt(&value)

@@ -1,9 +1,11 @@
+// HTTP response helpers. Builds JSON, error, and redirect responses with headers and cookies.
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
 use serde_json::Value;
 
 pub type Resp = Response<Body>;
 
+// Basic responses: JSON, error, and method not allowed.
 pub fn json(status: u16, body: &Value) -> Resp {
     let code = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     Response::builder()
@@ -25,6 +27,7 @@ pub fn method_not_allowed(allow: &str) -> Resp {
     res
 }
 
+// Redirect (302) and header helpers.
 pub fn redirect(location: &str) -> Resp {
     let mut res = Response::builder()
         .status(StatusCode::FOUND)
@@ -53,6 +56,7 @@ pub fn with_set_cookies(mut res: Resp, cookies: Vec<String>) -> Resp {
     res
 }
 
+// Request helpers: parse the JSON body and read one header.
 pub fn body_json(bytes: &[u8]) -> Value {
     if bytes.is_empty() {
         return serde_json::json!({});

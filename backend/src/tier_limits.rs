@@ -1,3 +1,4 @@
+// Tier limits. Reads plan limits from Supabase and caches them in memory.
 use crate::supabase;
 use crate::util::{field, num_i64};
 use serde_json::{Value, json};
@@ -15,6 +16,7 @@ pub struct TierLimits {
 
 const CACHE_TTL: Duration = Duration::from_secs(60);
 
+// Default limits used when Supabase has no row for the tier.
 fn fallback(tier: &str) -> TierLimits {
     if tier == "pro" {
         TierLimits {
@@ -33,11 +35,13 @@ fn fallback(tier: &str) -> TierLimits {
     }
 }
 
+// In-memory cache of limits (60 second lifetime).
 fn cache() -> &'static Mutex<HashMap<String, (TierLimits, Instant)>> {
     static CACHE: OnceLock<Mutex<HashMap<String, (TierLimits, Instant)>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+// Tier name helpers.
 pub fn normalize_tier(tier: Option<&str>) -> &'static str {
     match tier {
         Some(t) if t.eq_ignore_ascii_case("pro") => "pro",
@@ -91,6 +95,7 @@ pub async fn resolve_daily_limit(tier: Option<&str>) -> i64 {
     resolve_tier_limits(tier).await.daily_tokens
 }
 
+// Shape one tier_limits row for the admin API.
 pub fn serialize_tier_limit_row(row: &Value) -> Value {
     json!({
         "tier": field(row, "tier"),

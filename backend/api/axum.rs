@@ -1,3 +1,4 @@
+// Vercel function entry. Wraps the Axum app with the Vercel runtime layer.
 use taggen_backend::routes::app;
 use tower::ServiceBuilder;
 use vercel_runtime::{Error, axum::VercelLayer};

@@ -97,8 +97,8 @@ export default function ProcessingStatus({
                     <div className="flex flex-wrap items-center gap-2">
                         <p className="text-xs font-bold text-white">{message}</p>
                         {provider && (
-                            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                                {provider}
+                            <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                                Model: {provider}
                             </span>
                         )}
                     </div>

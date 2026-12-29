@@ -1,3 +1,4 @@
+// Backend library root. Declares the shared modules used by the Axum API.
 pub mod admin_data;
 pub mod auth;
 pub mod jwt;

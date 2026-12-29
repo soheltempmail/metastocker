@@ -7,21 +7,39 @@ The initial API migration from Next.js API routes to Rust (`backend/`) is **comp
 - **`backend/`** — Rust (Axum 0.8) single Vercel Function (`api/axum.rs` via `vercel_runtime` 2), covering health, auth, Google OAuth, user profile/tier/quota/API keys, and admin routes against Supabase PostgREST.
 - **`frontend/`** — Next.js 14 SPA still holds all client-side media processing, binary metadata embedding/reading, upload security validation, CSV/ZIP export, PostScript parsing, prompt building, and AI provider orchestration in TypeScript.
 
+### Progress Snapshot
+
+No conversion phase has started yet (verified Dec 29, 2026):
+
+- No root `Cargo.toml` workspace. `backend/Cargo.toml` is a standalone crate (edition 2024).
+- No `crates/` directory, no `taggen-core`, no `taggen-wasm`, no `frontend/public/wasm/`.
+- No `frontend/src/lib/wasm/loader.ts`. `frontend/package.json` still has `jszip`, `piexifjs`, `@types/piexifjs`.
+- No `backend/src/routes/generator.rs`. The backend serves only `/api/health`, auth, user, and admin routes.
+- The browser still calls Gemini, OpenAI, OpenRouter, Mistral, and Groq directly.
+
 ### Remaining TypeScript Modules Worth Moving to Rust
+
+Line counts are from the current files.
 
 | Current TS file | Lines | Best Rust target |
 | --- | ---: | --- |
-| `frontend/src/lib/generator/providerClient.ts` | 803 | Backend Axum (prompt/parsing/proxy) |
-| `frontend/src/lib/media/vector.ts` | 419 | Browser WASM (preview extraction/parser) |
-| `frontend/src/lib/metadata/embed.ts` | 359 | Browser WASM |
-| `frontend/src/lib/generator/keyRotation.ts` | 347 | Backend Axum (key test + model discovery + rotation rules) |
-| `frontend/src/lib/wasm/stockEngine.ts` | 286 | Browser WASM |
-| `frontend/src/lib/media/validation.ts` | 257 | Browser WASM (shared rules) |
-| `frontend/src/lib/export/csvExport.ts` | 172 | Shared crate → Browser WASM |
-| `frontend/src/lib/media/png.ts` | 155 | Browser WASM |
-| `frontend/src/lib/metadata/exif.ts` | 137 | Browser WASM |
-| `frontend/src/lib/export/zipExport.ts` | 132 | Browser WASM |
-| `frontend/src/lib/generator/promptBuilder.ts` | 68 | Backend Axum |
+| `frontend/src/lib/generator/providerClient.ts` | 795 | Backend Axum (prompt/parsing/proxy) |
+| `frontend/src/lib/media/vector.ts` | 468 | Browser WASM (preview extraction/parser) |
+| `frontend/src/lib/metadata/embed.ts` | 419 | Browser WASM |
+| `frontend/src/lib/generator/keyRotation.ts` | 366 | Backend Axum (key test + model discovery + rotation rules) |
+| `frontend/src/lib/wasm/stockEngine.ts` | 326 | Browser WASM |
+| `frontend/src/lib/export/directImport.ts` | 326 | Keep TS path; byte embed via WASM |
+| `frontend/src/lib/media/validation.ts` | 285 | Browser WASM (shared rules) |
+| `frontend/src/lib/generator/tokenQuota.ts` | 201 | Backend Axum (already has quota routes) |
+| `frontend/src/lib/export/csvExport.ts` | 196 | Shared crate → Browser WASM |
+| `frontend/src/lib/media/png.ts` | 176 | Browser WASM |
+| `frontend/src/lib/media/ghostscript.ts` | 159 | Keep TS/WASM runtime |
+| `frontend/src/lib/export/zipExport.ts` | 148 | Browser WASM |
+| `frontend/src/lib/media/grid.ts` | 146 | Browser WASM (optional) |
+| `frontend/src/lib/media/thumbnail.ts` | 134 | Browser WASM (optional) |
+| `frontend/src/lib/metadata/exif.ts` | 111 | Browser WASM |
+| `frontend/src/lib/generator/promptBuilder.ts` | 82 | Backend Axum |
+| `frontend/src/lib/media/video.ts` | 65 | Keep TS (`<video>` frame seeking) |
 
 ---
 
@@ -72,12 +90,19 @@ Move pure, deterministic logic out of TypeScript first so both targets share it:
   - Strict extension allowlist (`.jpg`, `.jpeg`, `.png`, `.webp`, `.eps`, `.ai`, `.svg`, `.mp4`, `.mov`, `.webm`).
   - Double-extension / phishing filename detection (`.html.jpg`, `.exe.png`, `.php.svg`, etc.).
   - MIME-to-extension compatibility table.
-- **Request pacing policy** (`keyRotation.ts` → `getGenerationDelayMs`):
-  - `1` key → `5_000` ms, `2` keys → `4_000` ms, `3` keys → `3_000` ms, `4+` keys → `1_000` ms, `0` keys → `250` ms.
+- **Request pacing policy**:
+  - There is no `getGenerationDelayMs` function today. The policy is duplicated in two places:
+    `frontend/src/screens/GeneratorPage.tsx` (actual pacing) and
+    `frontend/src/components/generator/ProcessingConfirmModal.tsx` (ETA estimate).
+  - Actual pacing in `GeneratorPage.tsx`: `0` keys → `250` ms, `1-2` keys → `6_000` ms,
+    `3-4` keys → `3_000` ms, `5+` keys → `1_500` ms.
+  - ETA estimate in `ProcessingConfirmModal.tsx`: `0` keys → `250` ms, `1-2` keys → `10_000` ms,
+    `3-4` keys → `5_000` ms, `5+` keys → `3_000` ms.
+  - Move both into one `taggen-core` policy function so the two lists cannot drift.
 
 ### Phase 2 — Image & Hash Engine (`crates/taggen-wasm`)
 
-Replaces `frontend/src/lib/wasm/stockEngine.ts` (286 lines) and `frontend/src/lib/media/png.ts` (155 lines):
+Replaces `frontend/src/lib/wasm/stockEngine.ts` (326 lines) and `frontend/src/lib/media/png.ts` (176 lines):
 
 - **Lanczos-3 separable resampler** operating directly on `&[u8]` RGBA slices in linear WASM memory (significantly faster than JS typed-array loops for large DSLR photos).
 - **64-bit dHash perceptual hash** + Hamming distance (`u64::count_ones` single CPU instruction).
@@ -86,7 +111,7 @@ Replaces `frontend/src/lib/wasm/stockEngine.ts` (286 lines) and `frontend/src/li
 
 ### Phase 3 — Binary Metadata Embedder & Reader (`crates/taggen-wasm`)
 
-Replaces `frontend/src/lib/metadata/embed.ts` (359 lines) and `frontend/src/lib/metadata/exif.ts` (137 lines):
+Replaces `frontend/src/lib/metadata/embed.ts` (419 lines) and `frontend/src/lib/metadata/exif.ts` (111 lines):
 
 - **JPEG EXIF + Windows XP tags + Adobe XMP**:
   - Lossless APP1 segment parsing & replacement (`http://ns.adobe.com/xap/1.0/\0`).
@@ -100,7 +125,7 @@ Replaces `frontend/src/lib/metadata/embed.ts` (359 lines) and `frontend/src/lib/
 
 ### Phase 4 — Strict Upload Security Validator (`crates/taggen-wasm`)
 
-Replaces `frontend/src/lib/media/validation.ts` (257 lines):
+Replaces `frontend/src/lib/media/validation.ts` (285 lines):
 
 - Calls `taggen-core` extension/double-extension/MIME checks.
 - Binary magic-byte inspection for JPG, PNG, WebP, EPS (PostScript & DOS binary), AI (PDF & PostScript), MP4, MOV, and WebM.
@@ -110,7 +135,7 @@ Replaces `frontend/src/lib/media/validation.ts` (257 lines):
 
 ### Phase 5 — Export Engine: CSV + Streaming ZIP (`crates/taggen-wasm`)
 
-Replaces `frontend/src/lib/export/csvExport.ts` (172 lines) and `frontend/src/lib/export/zipExport.ts` (132 lines):
+Replaces `frontend/src/lib/export/csvExport.ts` (196 lines) and `frontend/src/lib/export/zipExport.ts` (148 lines):
 
 - CSV generation directly from `taggen-core` (`csv` crate or zero-dependency RFC-4180 writer).
 - ZIP archive assembly via `zip` crate (`Deflate`, no `JSZip` dependency in frontend), streaming per-file progress callbacks back to React and embedding metadata into matching JPEG/PNG/SVG entries in one pass.
@@ -118,7 +143,7 @@ Replaces `frontend/src/lib/export/csvExport.ts` (172 lines) and `frontend/src/li
 
 ### Phase 6 — Vector Preview Scanner (`crates/taggen-wasm`, optional)
 
-Replaces the byte-scanning half of `frontend/src/lib/media/vector.ts` (419 lines):
+Replaces the byte-scanning half of `frontend/src/lib/media/vector.ts` (468 lines):
 
 - Fast binary scan for embedded JPEG, PNG, and DOS EPS TIFF previews inside `.eps`/`.ai` buffers (zero JS subarray allocations).
 - Safe bounded PostScript token scanner for fallback SVG rendering before invoking Ghostscript WASM.
@@ -134,6 +159,7 @@ Move sensitive prompt, key, and model orchestration out of the browser (`promptB
    - Moves `testApiKey()` server-side with strict provider allowlist (SSRF-safe), request timeouts, and normalized error messages.
 3. **`POST /api/generator/prompt`** *(lightweight)* or **`POST /api/generator/generate`** *(full proxy)*:
    - Accepts only the already-downsampled JPEG/WebP base64 payload (never raw originals), keeps prompt engineering templates server-side in Rust, calls the selected upstream provider (`reqwest`), sanitizes the output via `taggen-core`, and consumes token quota atomically in the same request.
+   - Upstream provider hosts to allowlist: `generativelanguage.googleapis.com`, `api.openai.com`, `openrouter.ai`, `api.mistral.ai`, `api.groq.com` (the five hosts the browser calls today).
    - Note: Keep Vercel serverless payload limits (4.5 MB body) and `maxDuration = 30` in mind; 1024px JPEG thumbnails are typically 80–300 KB so they fit comfortably.
    - API key storage remains optional/opt-in and encrypted at rest if persisted server-side.
 
@@ -154,7 +180,7 @@ These rely directly on browser APIs or thin UI state and gain little from moving
 ## Verification & Rollback Strategy
 
 1. **Unit & parity tests (`cargo test --workspace`)**:
-   - Port existing smoke tests for CSV columns (A/B/C/D), JPEG EXIF + `XP*` + XMP idempotency, PNG `iTXt` CRC32, SVG escaping/validation, double-extension & spoofed magic bytes, and `5s / 4s / 3s / 1s` delay tiers.
+   - Port existing smoke tests for CSV columns (A/B/C/D), JPEG EXIF + `XP*` + XMP idempotency, PNG `iTXt` CRC32, SVG escaping/validation, double-extension & spoofed magic bytes, and the unified delay tiers.
    - Compare Rust/WASM output byte-for-byte (or semantically) against the existing TS output on sample JPG, PNG, SVG, EPS, AI, and MP4 fixtures.
 2. **Browser smoke test**:
    - Verify bundle size, lazy loading (`taggen_wasm.wasm` only loads when needed), and graceful fallback if WASM fails to instantiate.

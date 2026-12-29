@@ -1,14 +1,17 @@
+// Admin data helpers. Loads users, payments, and details from Supabase for the admin API.
 use crate::auth::to_ms;
 use crate::rows::{to_payment_summary, to_user_summary};
 use crate::supabase;
 use crate::util::{field, js_number, nullable_str, num_i64, truthy};
 use serde_json::{Value, json};
 
+// Load one user with their payments and usage totals.
 pub async fn fetch_user_details(user_id: &str) -> Result<Option<Value>, String> {
     if !supabase::is_configured() {
         return Ok(None);
     }
 
+    // Load the user row.
     let query = format!(
         "select=*&id=eq.{}&limit=1",
         supabase::encode(user_id)
@@ -20,6 +23,7 @@ pub async fn fetch_user_details(user_id: &str) -> Result<Option<Value>, String> 
 
     let summary = to_user_summary(&row);
 
+    // Load this user's payments (newest first).
     let payments_query = format!(
         "select=*&user_id=eq.{}&order=created_at.desc",
         supabase::encode(user_id)
@@ -29,6 +33,7 @@ pub async fn fetch_user_details(user_id: &str) -> Result<Option<Value>, String> 
         .unwrap_or_default();
     let payments: Vec<Value> = payment_rows.iter().map(to_payment_summary).collect();
 
+    // Totals: approved spend, tokens used, and currency.
     let total_spend: f64 = payments
         .iter()
         .filter(|payment| {

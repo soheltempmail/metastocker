@@ -1,8 +1,10 @@
+// Row mappers. Converts Supabase rows into API user and payment shapes.
 use crate::auth::to_ms;
 use crate::util::{field, js_str, nullable_str, num_json, truthy};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
+// Pick the first non-null value from a list of column names.
 fn pick<'a>(row: &'a Value, keys: &[&str]) -> &'a Value {
     for key in keys {
         let value = field(row, key);
@@ -13,6 +15,7 @@ fn pick<'a>(row: &'a Value, keys: &[&str]) -> &'a Value {
     &Value::Null
 }
 
+// Map a users row to the admin user summary shape.
 pub fn to_user_summary(row: &Value) -> Value {
     let mut first = nullable_str(field(row, "first_name"));
     let mut last = nullable_str(field(row, "last_name"));
@@ -63,6 +66,7 @@ pub fn to_user_summary(row: &Value) -> Value {
     })
 }
 
+// Map a payments row to the admin payment shape.
 pub fn to_payment_summary(row: &Value) -> Value {
     let currency = {
         let c = js_str(field(row, "currency"));
@@ -92,6 +96,7 @@ pub fn to_payment_summary(row: &Value) -> Value {
     })
 }
 
+// Multi-account detection: normalize email, phone, and name.
 fn normalize_email_base(email: &str) -> Option<String> {
     let lower = email.trim().to_lowercase();
     let at = lower.rfind('@')?;
@@ -144,6 +149,7 @@ fn normalize_full_name(user: &Value) -> Option<String> {
     }
 }
 
+// Count one value across all users.
 fn increment(map: &mut HashMap<String, usize>, key: Option<String>) {
     if let Some(key) = key {
         *map.entry(key).or_insert(0) += 1;
@@ -168,6 +174,7 @@ pub fn annotate_multi_accounts(users: &mut [Value]) {
     let mut email_counts: HashMap<String, usize> = HashMap::new();
     let mut name_counts: HashMap<String, usize> = HashMap::new();
 
+    // Pass 1: count each shared value.
     for user in users.iter() {
         increment(&mut device_counts, trimmed(field(user, "device_id")));
         increment(&mut ip_counts, trimmed(field(user, "last_ip")));
@@ -182,6 +189,7 @@ pub fn annotate_multi_accounts(users: &mut [Value]) {
         increment(&mut name_counts, normalize_full_name(user));
     }
 
+    // Pass 2: flag users that share a value.
     for user in users.iter_mut() {
         let mut reasons: Vec<&'static str> = Vec::new();
         let mut group: Option<String> = None;

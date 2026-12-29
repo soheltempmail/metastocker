@@ -1,3 +1,4 @@
+// Small helpers. Reads JSON fields and numbers and encodes values like JavaScript.
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde_json::Value;
 
@@ -13,6 +14,7 @@ const URI_COMPONENT: &percent_encoding::AsciiSet = &NON_ALPHANUMERIC
     .remove(b'(')
     .remove(b')');
 
+// URL encoding helpers.
 pub fn encode_uri_component(value: &str) -> String {
     utf8_percent_encode(value, URI_COMPONENT).to_string()
 }
@@ -24,6 +26,7 @@ pub fn decode_uri_component(value: &str) -> Option<String> {
         .map(|s| s.into_owned())
 }
 
+// JavaScript-like value conversions.
 /// JS-style `String(value)` for JSON values (null becomes "").
 pub fn js_str(value: &Value) -> String {
     match value {
@@ -114,6 +117,7 @@ pub fn num_i64(value: &Value, default: i64) -> i64 {
     }
 }
 
+// Read request values: body fields and query params.
 /// Read an object field, returning Null when missing.
 pub fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
     value.get(key).unwrap_or(&Value::Null)

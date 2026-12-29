@@ -1,3 +1,4 @@
+// Admin API routes. Login, stats, payments, tier limits, health, and user actions.
 use crate::admin_data::fetch_user_details;
 use crate::auth::{extract_client_ip, require_admin, to_ms};
 use crate::jwt::create_auth_token;
@@ -13,14 +14,17 @@ use axum::http::{HeaderMap, Method};
 use serde_json::{Value, json as j};
 use std::collections::HashMap;
 
+// Small response helpers for admin routes.
 fn denied(err: (u16, String)) -> Resp {
     error(err.0, &err.1)
 }
 
+// 500 response that hides database details from the client.
 fn db_error(message: impl std::fmt::Display) -> Resp {
     error(500, &format!("Database error: {message}"))
 }
 
+// Whole numbers stay integers in JSON.
 fn num_value(n: f64) -> Value {
     if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
         Value::from(n as i64)
@@ -29,6 +33,7 @@ fn num_value(n: f64) -> Value {
     }
 }
 
+// GET /api/admin/admins: list admin accounts.
 pub async fn admins(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::GET {
         return method_not_allowed("GET");
@@ -53,6 +58,7 @@ pub async fn admins(method: Method, headers: HeaderMap) -> Resp {
     )
 }
 
+// POST /api/admin/login: admin sign-in with username and password.
 pub async fn login(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     if method != Method::POST {
         return method_not_allowed("POST");
@@ -138,6 +144,7 @@ pub async fn login(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     error(401, "Invalid admin username or password")
 }
 
+// GET /api/admin/me: check the current admin session.
 pub async fn me(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::GET {
         return method_not_allowed("GET");
@@ -156,6 +163,7 @@ pub async fn me(method: Method, headers: HeaderMap) -> Resp {
     )
 }
 
+// GET /api/admin/payments: list payments.
 pub async fn payments(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::GET {
         return method_not_allowed("GET");
@@ -180,6 +188,7 @@ pub async fn payments(method: Method, headers: HeaderMap) -> Resp {
     )
 }
 
+// POST /api/admin/payments/status: approve or reject a payment.
 pub async fn payment_status(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     if method != Method::POST {
         return method_not_allowed("POST");
@@ -234,6 +243,7 @@ pub async fn payment_status(method: Method, headers: HeaderMap, body: Bytes) -> 
     json(200, &payment)
 }
 
+// Region label for the system health page.
 fn parse_db_region() -> String {
     let url = match std::env::var("DATABASE_URL") {
         Ok(url) if !url.is_empty() => url,
@@ -263,6 +273,7 @@ fn parse_db_region() -> String {
     }
 }
 
+// GET /api/admin/system-health: database and service status.
 pub async fn system_health(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::GET {
         return method_not_allowed("GET");
@@ -304,6 +315,7 @@ pub async fn system_health(method: Method, headers: HeaderMap) -> Resp {
     )
 }
 
+// GET/PUT /api/admin/tier-limits: read or update plan limits.
 pub async fn tier_limits(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     let _admin = match require_admin(&headers).await {
         Ok(admin) => admin,
@@ -393,6 +405,7 @@ pub async fn tier_limits(method: Method, headers: HeaderMap, body: Bytes) -> Res
     }
 }
 
+// DELETE /api/admin/users/{id}: delete one user.
 pub async fn delete_user(method: Method, headers: HeaderMap, Path(user_id): Path<String>) -> Resp {
     if method != Method::DELETE {
         return method_not_allowed("DELETE");
@@ -434,6 +447,7 @@ pub async fn delete_user(method: Method, headers: HeaderMap, Path(user_id): Path
     json(200, &j!({ "deleted": true, "user_id": target_id }))
 }
 
+// GET /api/admin/users/{id}/profile: full profile for one user.
 pub async fn user_profile(
     method: Method,
     headers: HeaderMap,
@@ -463,6 +477,7 @@ pub async fn user_profile(
     }
 }
 
+// GET /api/admin/users/details: details with payments for one user.
 pub async fn user_details(
     method: Method,
     headers: HeaderMap,
@@ -493,6 +508,7 @@ pub async fn user_details(
     }
 }
 
+// POST /api/admin/users/block: block or unblock a user.
 pub async fn user_block(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     if method != Method::POST {
         return method_not_allowed("POST");
@@ -557,6 +573,7 @@ pub async fn user_block(method: Method, headers: HeaderMap, body: Bytes) -> Resp
     json(200, &to_user_summary(&row))
 }
 
+// POST /api/admin/users/tier: change a user's plan.
 pub async fn user_tier(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     if method != Method::POST {
         return method_not_allowed("POST");
@@ -596,6 +613,7 @@ pub async fn user_tier(method: Method, headers: HeaderMap, body: Bytes) -> Resp 
     json(200, &to_user_summary(&row))
 }
 
+// GET /api/admin/users: list users with search.
 pub async fn users(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::GET {
         return method_not_allowed("GET");

@@ -81,16 +81,30 @@ export function getMetadataStatus(
     }
 
     if (settings) {
-        const titleLimit = settings.titleLimit || 50;
-        const descriptionLimit = settings.descriptionLimit || 50;
-        const keywordsLimit = settings.keywordsLimit || 3;
+        const titleMax = settings.titleLimit || 120;
+        const titleMin = Math.min(
+            titleMax,
+            settings.titleMin ?? Math.max(50, Math.min(80, Math.round(titleMax * 0.8)))
+        );
+        const descriptionMax = settings.descriptionLimit || 120;
+        const descriptionMin = Math.min(
+            descriptionMax,
+            settings.descriptionMin ?? Math.max(50, Math.min(80, Math.round(descriptionMax * 0.8)))
+        );
+        const keywordsMax = settings.keywordsLimit || 50;
+        const keywordsMin = Math.min(
+            keywordsMax,
+            settings.keywordsMin ?? Math.max(3, Math.round(keywordsMax * 0.8))
+        );
 
-        if (title.trim().length < titleLimit || description.trim().length < descriptionLimit) {
+        const titleLen = title.trim().length;
+        const descLen = description.trim().length;
+        if (titleLen < titleMin || titleLen > titleMax || descLen < descriptionMin || descLen > descriptionMax) {
             return 'partial';
         }
 
         const keywordArray = keywords.split(',').map(k => k.trim()).filter(k => k.length > 0);
-        if (keywordArray.length < keywordsLimit) {
+        if (keywordArray.length < keywordsMin || keywordArray.length > keywordsMax) {
             return 'partial';
         }
     }

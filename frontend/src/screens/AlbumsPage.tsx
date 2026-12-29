@@ -16,8 +16,11 @@ const DEFAULT_SETTINGS: GeneratorSettings = {
     useMultiFrames: true,
     use4FrameGrid: false,
     singleWordKeywords: true,
-    titleLimit: 100,
-    descriptionLimit: 100,
+    titleMin: 80,
+    titleLimit: 120,
+    descriptionMin: 80,
+    descriptionLimit: 120,
+    keywordsMin: 40,
     keywordsLimit: 50,
 };
 

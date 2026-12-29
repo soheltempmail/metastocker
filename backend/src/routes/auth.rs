@@ -1,3 +1,4 @@
+// Auth API routes. Register, login, logout, current user, and Google callback.
 use crate::auth::{
     clear_session_cookies, extract_client_ip, extract_device_id, extract_device_platform,
     get_claims, is_https_request, read_cookie, session_cookies, split_name, to_ms,
@@ -17,6 +18,7 @@ use axum::http::{HeaderMap, Method};
 use serde_json::{Value, json as j};
 use std::collections::HashMap;
 
+// 429 response with a retry-after value.
 fn rate_limit_error(retry_after: u64) -> Resp {
     with_header(
         error(429, "Too many requests. Please try again later."),
@@ -25,6 +27,7 @@ fn rate_limit_error(retry_after: u64) -> Resp {
     )
 }
 
+// POST /api/auth/register: create a user and start a session.
 pub async fn register(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     if method != Method::POST {
         return method_not_allowed("POST");
@@ -159,6 +162,7 @@ pub async fn register(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     )
 }
 
+// POST /api/auth/login: check the password and start a session.
 pub async fn login(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     if method != Method::POST {
         return method_not_allowed("POST");
@@ -323,6 +327,7 @@ pub async fn login(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     )
 }
 
+// POST /api/auth/logout: clear the session cookies.
 pub async fn logout(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::POST {
         return method_not_allowed("POST");
@@ -331,6 +336,7 @@ pub async fn logout(method: Method, headers: HeaderMap) -> Resp {
     with_set_cookies(json(200, &j!({ "ok": true })), cookies)
 }
 
+// GET /api/auth/me: return the signed-in user from the token.
 pub async fn me(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::GET {
         return method_not_allowed("GET");
@@ -383,6 +389,7 @@ pub async fn me(method: Method, headers: HeaderMap) -> Resp {
 
 const OAUTH_STATE_COOKIE: &str = "taggen_oauth_state";
 
+// Cookie helpers for Google OAuth.
 fn clear_state_cookie(headers: &HeaderMap) -> String {
     let secure = if is_https_request(headers) { "; Secure" } else { "" };
     format!("{OAUTH_STATE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax{secure}")
@@ -418,6 +425,7 @@ fn resolve_redirect_uri(headers: &HeaderMap) -> Result<String, String> {
     Err("PUBLIC_SITE_URL is not configured".to_string())
 }
 
+// Trimmed non-empty string, or None.
 fn nonempty_str(value: &Value) -> Option<String> {
     value
         .as_str()
@@ -425,6 +433,7 @@ fn nonempty_str(value: &Value) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+// GET /api/auth/callback/google: finish Google sign-in.
 pub async fn google_callback(
     method: Method,
     headers: HeaderMap,
@@ -445,6 +454,7 @@ pub async fn google_callback(
     with_set_cookies(resp, vec![state_clear])
 }
 
+// Real Google callback: check state, swap code, find or create the user.
 async fn google_callback_inner(
     headers: HeaderMap,
     query: HashMap<String, String>,

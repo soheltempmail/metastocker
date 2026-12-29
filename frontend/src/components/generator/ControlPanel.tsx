@@ -18,6 +18,134 @@ interface ControlPanelProps {
     providerCount?: number;
 }
 
+interface DualRangeControlProps {
+    label: string;
+    unit: string;
+    minBound: number;
+    maxBound: number;
+    minValue: number;
+    maxValue: number;
+    onChange: (nextMin: number, nextMax: number) => void;
+    containerClass: string;
+    labelClass: string;
+    dotClass: string;
+    badgeClass: string;
+    unitClass: string;
+    trackClass: string;
+    fillClass: string;
+    thumbColor: string;
+    inputWidthClass?: string;
+}
+
+function DualRangeControl({
+    label,
+    unit,
+    minBound,
+    maxBound,
+    minValue,
+    maxValue,
+    onChange,
+    containerClass,
+    labelClass,
+    dotClass,
+    badgeClass,
+    unitClass,
+    trackClass,
+    fillClass,
+    thumbColor,
+    inputWidthClass = "w-7",
+}: DualRangeControlProps) {
+    const safeMax = Math.min(Math.max(maxValue || minBound, minBound), maxBound);
+    const safeMin = Math.min(Math.max(minValue || minBound, minBound), safeMax);
+    const span = Math.max(1, maxBound - minBound);
+    const leftPct = ((safeMin - minBound) / span) * 100;
+    const widthPct = ((safeMax - safeMin) / span) * 100;
+
+    return (
+        <div className={`rounded-lg border p-2 ${containerClass}`}>
+            <div className="flex justify-between items-center gap-1 mb-2">
+                <label className={`text-[11px] font-semibold flex items-center gap-1.5 min-w-0 truncate ${labelClass}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
+                    <span className="truncate">{label}</span>
+                </label>
+                <div className={`flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 shadow-sm shrink-0 ${badgeClass}`}>
+                    <input
+                        type="number"
+                        min={minBound}
+                        max={safeMax}
+                        value={minValue || ""}
+                        aria-label={`${label} minimum`}
+                        onChange={(e) => {
+                            const raw = e.target.value === "" ? 0 : Number(e.target.value);
+                            onChange(raw, safeMax);
+                        }}
+                        onBlur={() => {
+                            const clamped = Math.min(Math.max(minValue || minBound, minBound), safeMax);
+                            onChange(clamped, safeMax);
+                        }}
+                        className={`${inputWidthClass} text-[11px] font-bold text-right bg-transparent text-slate-100 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                    />
+                    <span className={`text-[10px] font-semibold select-none px-0.5 ${unitClass}`}>–</span>
+                    <input
+                        type="number"
+                        min={safeMin}
+                        max={maxBound}
+                        value={maxValue || ""}
+                        aria-label={`${label} maximum`}
+                        onChange={(e) => {
+                            const raw = e.target.value === "" ? 0 : Number(e.target.value);
+                            onChange(safeMin, raw);
+                        }}
+                        onBlur={() => {
+                            const clamped = Math.min(Math.max(maxValue || minBound, safeMin), maxBound);
+                            onChange(safeMin, clamped);
+                        }}
+                        className={`${inputWidthClass} text-[11px] font-bold text-right bg-transparent text-slate-100 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                    />
+                    <span className={`text-[10px] font-medium select-none ml-0.5 ${unitClass}`}>{unit}</span>
+                </div>
+            </div>
+
+            <div className="relative h-4 flex items-center" style={{ ["--range-thumb" as string]: thumbColor }}>
+                <div className={`absolute inset-x-0 h-1.5 rounded-lg ${trackClass}`} />
+                <div
+                    className={`absolute h-1.5 rounded-lg ${fillClass}`}
+                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                />
+                <input
+                    type="range"
+                    min={minBound}
+                    max={maxBound}
+                    value={safeMin}
+                    aria-label={`${label} minimum slider`}
+                    onChange={(e) => {
+                        const next = Math.min(Number(e.target.value), safeMax);
+                        onChange(next, safeMax);
+                    }}
+                    className="dual-range-input absolute inset-x-0 w-full h-4 z-20"
+                />
+                <input
+                    type="range"
+                    min={minBound}
+                    max={maxBound}
+                    value={safeMax}
+                    aria-label={`${label} maximum slider`}
+                    onChange={(e) => {
+                        const next = Math.max(Number(e.target.value), safeMin);
+                        onChange(safeMin, next);
+                    }}
+                    className="dual-range-input absolute inset-x-0 w-full h-4 z-30"
+                />
+            </div>
+
+            <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                <span>{minBound}</span>
+                <span>{maxBound}</span>
+            </div>
+        </div>
+    );
+}
+
 export function ControlPanel({
     albumName,
     settings,
@@ -31,6 +159,15 @@ export function ControlPanel({
     providerCount = 0,
 }: ControlPanelProps) {
     const [collapsed, setCollapsed] = useState(false);
+
+    const titleMax = settings.titleLimit || 120;
+    const titleMin = settings.titleMin ?? Math.min(titleMax, Math.max(50, Math.min(80, Math.round(titleMax * 0.8))));
+
+    const descMax = settings.descriptionLimit || 120;
+    const descMin = settings.descriptionMin ?? Math.min(descMax, Math.max(50, Math.min(80, Math.round(descMax * 0.8))));
+
+    const kwMax = settings.keywordsLimit || 50;
+    const kwMin = settings.keywordsMin ?? Math.min(kwMax, Math.max(3, Math.round(kwMax * 0.8)));
 
     return (
         <div style={style} className={`relative w-full shrink-0 md:h-full z-10 ${className}`}>
@@ -102,128 +239,68 @@ export function ControlPanel({
                             Metadata Length
                         </h3>
                         <div className="space-y-2">
-                            {/* Title Length */}
-                            <div className="rounded-lg border border-sky-400/25 bg-sky-950/15 p-2">
-                                <div className="flex justify-between items-center mb-1">
-                                    <label className="text-[11px] font-semibold text-sky-200 flex items-center gap-1.5">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                                        Title Length
-                                    </label>
-                                    <div className="flex items-center gap-1 bg-[#0b151e] border border-sky-400/30 rounded-md px-1.5 py-0.5 focus-within:ring-1 focus-within:ring-sky-400/45 focus-within:border-sky-400/60 shadow-sm">
-                                        <input
-                                            type="number"
-                                            min="50"
-                                            max="200"
-                                            value={settings.titleLimit || ''}
-                                            onChange={(e) => {
-                                                const val = e.target.value === '' ? 0 : Number(e.target.value);
-                                                onSettingsChange({ titleLimit: val });
-                                            }}
-                                            onBlur={() => {
-                                                const clamped = Math.min(Math.max(settings.titleLimit || 50, 50), 200);
-                                                onSettingsChange({ titleLimit: clamped });
-                                            }}
-                                            className="w-8 text-[11px] font-bold text-right bg-transparent text-slate-100 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                        />
-                                        <span className="text-[10px] text-sky-200/70 font-medium select-none">chars</span>
-                                    </div>
-                                </div>
+                            <DualRangeControl
+                                label="Title"
+                                unit="ch"
+                                minBound={50}
+                                maxBound={200}
+                                minValue={titleMin}
+                                maxValue={titleMax}
+                                onChange={(nextMin, nextMax) =>
+                                    onSettingsChange({ titleMin: nextMin, titleLimit: nextMax })
+                                }
+                                containerClass="border-sky-400/25 bg-sky-950/15"
+                                labelClass="text-sky-200"
+                                dotClass="bg-sky-400"
+                                badgeClass="bg-[#0b151e] border-sky-400/30"
+                                unitClass="text-sky-200/70"
+                                trackClass="bg-sky-900/60"
+                                fillClass="bg-sky-400"
+                                thumbColor="#38bdf8"
+                                inputWidthClass="w-7"
+                            />
 
-                                <input
-                                    type="range"
-                                    min="50"
-                                    max="200"
-                                    value={Math.min(Math.max(settings.titleLimit || 50, 50), 200)}
-                                    onChange={(e) => onSettingsChange({ titleLimit: Number(e.target.value) })}
-                                    className="w-full h-1.5 bg-sky-900/60 rounded-lg appearance-none cursor-pointer accent-sky-400"
-                                />
-                                <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
-                                    <span>50</span>
-                                    <span>200</span>
-                                </div>
-                            </div>
+                            <DualRangeControl
+                                label="Description"
+                                unit="ch"
+                                minBound={50}
+                                maxBound={200}
+                                minValue={descMin}
+                                maxValue={descMax}
+                                onChange={(nextMin, nextMax) =>
+                                    onSettingsChange({ descriptionMin: nextMin, descriptionLimit: nextMax })
+                                }
+                                containerClass="border-emerald-400/25 bg-emerald-950/15"
+                                labelClass="text-emerald-200"
+                                dotClass="bg-emerald-400"
+                                badgeClass="bg-[#0b1814] border-emerald-400/30"
+                                unitClass="text-emerald-200/70"
+                                trackClass="bg-emerald-900/60"
+                                fillClass="bg-emerald-400"
+                                thumbColor="#34d399"
+                                inputWidthClass="w-7"
+                            />
 
-                            {/* Description Length */}
-                            <div className="rounded-lg border border-emerald-400/25 bg-emerald-950/15 p-2">
-                                <div className="flex justify-between items-center mb-1">
-                                    <label className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1.5">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                        Description Length
-                                    </label>
-                                    <div className="flex items-center gap-1 bg-[#0b1814] border border-emerald-400/30 rounded-md px-1.5 py-0.5 focus-within:ring-1 focus-within:ring-emerald-400/45 focus-within:border-emerald-400/60 shadow-sm">
-                                        <input
-                                            type="number"
-                                            min="50"
-                                            max="200"
-                                            value={settings.descriptionLimit || ''}
-                                            onChange={(e) => {
-                                                const val = e.target.value === '' ? 0 : Number(e.target.value);
-                                                onSettingsChange({ descriptionLimit: val });
-                                            }}
-                                            onBlur={() => {
-                                                const clamped = Math.min(Math.max(settings.descriptionLimit || 50, 50), 200);
-                                                onSettingsChange({ descriptionLimit: clamped });
-                                            }}
-                                            className="w-8 text-[11px] font-bold text-right bg-transparent text-slate-100 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                        />
-                                        <span className="text-[10px] text-emerald-200/70 font-medium select-none">chars</span>
-                                    </div>
-                                </div>
-
-                                <input
-                                    type="range"
-                                    min="50"
-                                    max="200"
-                                    value={Math.min(Math.max(settings.descriptionLimit || 50, 50), 200)}
-                                    onChange={(e) => onSettingsChange({ descriptionLimit: Number(e.target.value) })}
-                                    className="w-full h-1.5 bg-emerald-900/60 rounded-lg appearance-none cursor-pointer accent-emerald-400"
-                                />
-                                <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
-                                    <span>50</span>
-                                    <span>200</span>
-                                </div>
-                            </div>
-
-                            {/* Keywords Count */}
-                            <div className="rounded-lg border border-violet-400/25 bg-violet-950/15 p-2">
-                                <div className="flex justify-between items-center mb-1">
-                                    <label className="text-[11px] font-semibold text-violet-200 flex items-center gap-1.5">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-violet-400" />
-                                        Keywords Count
-                                    </label>
-                                    <div className="flex items-center gap-1 bg-[#12111d] border border-violet-400/30 rounded-md px-1.5 py-0.5 focus-within:ring-1 focus-within:ring-violet-400/45 focus-within:border-violet-400/60 shadow-sm">
-                                        <input
-                                            type="number"
-                                            min="3"
-                                            max="50"
-                                            value={settings.keywordsLimit || ''}
-                                            onChange={(e) => {
-                                                const val = e.target.value === '' ? 0 : Number(e.target.value);
-                                                onSettingsChange({ keywordsLimit: val });
-                                            }}
-                                            onBlur={() => {
-                                                const clamped = Math.min(Math.max(settings.keywordsLimit || 3, 3), 50);
-                                                onSettingsChange({ keywordsLimit: clamped });
-                                            }}
-                                            className="w-7 text-[11px] font-bold text-right bg-transparent text-slate-100 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                        />
-                                        <span className="text-[10px] text-violet-200/70 font-medium select-none">words</span>
-                                    </div>
-                                </div>
-
-                                <input
-                                    type="range"
-                                    min="3"
-                                    max="50"
-                                    value={Math.min(Math.max(settings.keywordsLimit || 3, 3), 50)}
-                                    onChange={(e) => onSettingsChange({ keywordsLimit: Number(e.target.value) })}
-                                    className="w-full h-1.5 bg-violet-900/60 rounded-lg appearance-none cursor-pointer accent-violet-400"
-                                />
-                                <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
-                                    <span>3</span>
-                                    <span>50</span>
-                                </div>
-                            </div>
+                            <DualRangeControl
+                                label="Keywords"
+                                unit="kw"
+                                minBound={3}
+                                maxBound={50}
+                                minValue={kwMin}
+                                maxValue={kwMax}
+                                onChange={(nextMin, nextMax) =>
+                                    onSettingsChange({ keywordsMin: nextMin, keywordsLimit: nextMax })
+                                }
+                                containerClass="border-violet-400/25 bg-violet-950/15"
+                                labelClass="text-violet-200"
+                                dotClass="bg-violet-400"
+                                badgeClass="bg-[#12111d] border-violet-400/30"
+                                unitClass="text-violet-200/70"
+                                trackClass="bg-violet-900/60"
+                                fillClass="bg-violet-400"
+                                thumbColor="#a78bfa"
+                                inputWidthClass="w-6"
+                            />
                         </div>
                     </div>
 

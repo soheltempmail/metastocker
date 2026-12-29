@@ -23,14 +23,13 @@ export const PROVIDER_KEY_URLS: Record<string, string> = {
     "Groq Cloud": "https://console.groq.com/keys",
 };
 
-export const RETIRED_GEMINI_MODEL_PATTERN = /^gemini-(1\.0|1\.5|2\.0)(-|$)/i;
+export const RETIRED_GEMINI_MODEL_PATTERN = /^gemini-(1\.0|1\.5|2\.0|2\.5|3\.6|3\.7|4-argon)(-|$)/i;
 
 export const DEFAULT_GEMINI_AUTO_MODELS = [
     "gemini-3.8-flash",
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
+    "gemini-helium",
     "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-preview",
+    "gemini-3.1-flash-lite",
     "gemini-flash-latest",
 ] as const;
 
@@ -38,12 +37,12 @@ export const PROVIDER_MODELS: Record<string, Array<{ value: string; label: strin
     Gemini: [
         { value: "auto", label: "Auto (Rotate Live Models Automatically ⚡)", isFree: true, isRecommended: true },
         { value: "gemini-3.8-flash", label: "1. Gemini 3.8 Flash (Top Rated & Fast ⚡)", isFree: true },
-        { value: "gemini-3.6-flash", label: "2. Gemini 3.6 Flash (Fast & Efficient ⚡)", isFree: true },
-        { value: "gemini-3.5-flash", label: "3. Gemini 3.5 Flash (Balanced ⚡)", isFree: true },
-        { value: "gemini-3.5-flash-lite", label: "4. Gemini 3.5 Flash Lite (Lightweight & Fast ⚡)", isFree: true },
-        { value: "gemini-3.1-flash-preview", label: "5. Gemini 3.1 Flash Preview", isFree: true },
-        { value: "gemini-3.1-pro-preview", label: "6. Gemini 3.1 Pro Preview ($ Paid 💵)", isFree: false },
-        { value: "gemini-flash-latest", label: "7. Gemini Flash Latest (Always Current Alias ⚡)", isFree: true },
+        { value: "gemini-helium", label: "2. Gemini Helium (Fast Everyday Multimodal ⚡)", isFree: true },
+        { value: "gemini-3.5-flash-lite", label: "3. Gemini 3.5 Flash Lite (Fastest & Budget ⚡)", isFree: true },
+        { value: "gemini-3.1-flash-lite", label: "4. Gemini 3.1 Flash Lite (High Throughput ⚡)", isFree: true },
+        { value: "gemini-4-neon", label: "5. Gemini 4 Neon ($ Paid 💵)", isFree: false },
+        { value: "gemini-4-carbon", label: "6. Gemini 4 Carbon ($ Paid 💵)", isFree: false },
+        { value: "gemini-flash-latest", label: "7. Gemini Flash Latest (Current Alias ⚡)", isFree: true },
     ],
     OpenRouter: [
         { value: "openrouter/free", label: "Auto (OpenRouter Free Auto Vision ⚡)", isFree: true, isRecommended: true },

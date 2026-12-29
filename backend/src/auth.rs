@@ -1,3 +1,4 @@
+// Auth helpers. Reads sessions and cookies, checks JWTs, and sets or clears session cookies.
 use crate::jwt::{AuthClaims, verify_auth_jwt};
 use crate::response::header_value;
 use crate::supabase;
@@ -27,6 +28,7 @@ pub struct ServerSessionPayload {
     pub user: SessionUser,
 }
 
+// Token sources: Authorization header and cookies.
 pub fn get_bearer_token(headers: &HeaderMap) -> Option<String> {
     let header = header_value(headers, "authorization")?;
     if !header.starts_with("Bearer ") {
@@ -55,6 +57,7 @@ pub fn read_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     None
 }
 
+// Try the bearer header, then the auth cookie, then the session cookie.
 pub fn get_claims(headers: &HeaderMap) -> Option<AuthClaims> {
     if let Some(bearer) = get_bearer_token(headers) {
         if let Some(claims) = verify_auth_jwt(&bearer) {
@@ -81,6 +84,7 @@ pub fn get_claims(headers: &HeaderMap) -> Option<AuthClaims> {
     None
 }
 
+// Cookie helpers: secure flag and session cookie values.
 fn is_production() -> bool {
     std::env::var("NODE_ENV").map(|v| v == "production").unwrap_or(false)
         || std::env::var("VERCEL_ENV").map(|v| v == "production").unwrap_or(false)
@@ -120,6 +124,7 @@ pub fn clear_session_cookies(headers: &HeaderMap) -> Vec<String> {
     ]
 }
 
+// Request details: client IP and device info.
 pub fn extract_client_ip(headers: &HeaderMap) -> Option<String> {
     for name in [
         "cf-connecting-ip",
@@ -214,6 +219,7 @@ pub fn extract_device_platform(headers: &HeaderMap, body_platform: Option<&Value
     format!("{os} • {browser}")
 }
 
+// Admin check: token tier, env list, or the users.is_admin column.
 fn configured_admin_emails() -> Vec<String> {
     std::env::var("ADMIN_EMAILS")
         .unwrap_or_default()
@@ -247,6 +253,7 @@ pub async fn is_admin_claims(claims: &AuthClaims) -> bool {
     }
 }
 
+// Guard for admin routes: 401 when signed out, 403 when not admin.
 pub async fn require_admin(headers: &HeaderMap) -> Result<AuthClaims, (u16, String)> {
     let claims = get_claims(headers)
         .ok_or((401u16, "Admin authentication required".to_string()))?;
@@ -257,6 +264,7 @@ pub async fn require_admin(headers: &HeaderMap) -> Result<AuthClaims, (u16, Stri
     }
 }
 
+// Value helpers: dates to milliseconds and splitting names.
 pub fn to_ms(value: &Value) -> Option<i64> {
     match value {
         Value::Null => None,

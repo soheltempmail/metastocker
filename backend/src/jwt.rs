@@ -1,3 +1,4 @@
+// JWT helpers. Signs and verifies HS256 tokens for users, admins, and quota cookies.
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -30,6 +31,7 @@ pub fn jwt_secret() -> Result<String, String> {
     Err("JWT_SECRET is not configured".to_string())
 }
 
+// Sign a claims object with the secret.
 pub fn sign_jwt(claims: &Value) -> Result<String, String> {
     let secret = jwt_secret()?;
     encode(
@@ -40,6 +42,7 @@ pub fn sign_jwt(claims: &Value) -> Result<String, String> {
     .map_err(|e| e.to_string())
 }
 
+// Verify the signature, algorithm, and expiry.
 pub fn verify_jwt<T: DeserializeOwned>(token: &str) -> Option<T> {
     let secret = jwt_secret().ok()?;
     let mut validation = Validation::new(Algorithm::HS256);
@@ -65,6 +68,7 @@ pub fn verify_auth_jwt(token: &str) -> Option<AuthClaims> {
     }
 }
 
+// Current UTC time in seconds.
 pub fn now_secs() -> i64 {
     chrono::Utc::now().timestamp()
 }

@@ -22,8 +22,11 @@ interface ProviderKeysPanelProps {
 export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps) {
     const [visibleKeys, setVisibleKeys] = useState<Record<string, boolean>>({});
     const [testStatus, setTestStatus] = useState<Record<string, TestStatus>>({});
+    const [testMessage, setTestMessage] = useState<Record<string, string>>({});
     const [liveGeminiModels, setLiveGeminiModels] = useState<DiscoveredGeminiModel[] | null>(null);
     const [loadingModels, setLoadingModels] = useState(false);
+    const [modelsFetchError, setModelsFetchError] = useState<string | null>(null);
+    const [loadedModelsKey, setLoadedModelsKey] = useState<string>("");
 
     const firstGeminiKey = useMemo(
         () =>
@@ -34,15 +37,24 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
     );
 
     const loadLiveGeminiModels = useCallback(async (apiKey: string, force = false) => {
-        if (!apiKey.trim()) return;
+        const trimmed = apiKey.trim();
+        if (!trimmed) return;
         setLoadingModels(true);
+        setModelsFetchError(null);
+        setLoadedModelsKey(trimmed);
         try {
-            const models = await fetchGeminiModels(apiKey, force);
+            const models = await fetchGeminiModels(trimmed, force);
             if (models.length > 0) {
                 setLiveGeminiModels(models);
+            } else {
+                setLiveGeminiModels(null);
+                setModelsFetchError("No vision-capable Gemini models were returned for this key.");
             }
-        } catch {
-            // Fall back silently to static PROVIDER_MODELS.Gemini list
+        } catch (err) {
+            setLiveGeminiModels(null);
+            setModelsFetchError(
+                err instanceof Error ? err.message : "Could not fetch live Gemini models"
+            );
         } finally {
             setLoadingModels(false);
         }
@@ -51,12 +63,20 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
     useEffect(() => {
         if (provider.name !== "Gemini") {
             setLiveGeminiModels(null);
+            setModelsFetchError(null);
+            setLoadedModelsKey("");
             return;
         }
-        if (firstGeminiKey && liveGeminiModels === null) {
+        if (!firstGeminiKey) {
+            setLiveGeminiModels(null);
+            setModelsFetchError(null);
+            setLoadedModelsKey("");
+            return;
+        }
+        if (firstGeminiKey !== loadedModelsKey) {
             void loadLiveGeminiModels(firstGeminiKey);
         }
-    }, [provider.name, firstGeminiKey, liveGeminiModels, loadLiveGeminiModels]);
+    }, [provider.name, firstGeminiKey, loadedModelsKey, loadLiveGeminiModels]);
 
     const modelOptions = useMemo(() => {
         if (provider.name === "Gemini" && liveGeminiModels && liveGeminiModels.length > 0) {
@@ -109,6 +129,11 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
             delete next[keyId];
             return next;
         });
+        setTestMessage((prev) => {
+            const next = { ...prev };
+            delete next[keyId];
+            return next;
+        });
     };
 
     const handleKeyChange = (keyId: string, patch: Partial<ApiKey>) => {
@@ -128,17 +153,28 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
         const keyObj = provider.keys.find((k) => k.id === keyId);
         if (!keyObj || !keyObj.key.trim()) {
             setTestStatus((prev) => ({ ...prev, [keyId]: "error" }));
+            setTestMessage((prev) => ({ ...prev, [keyId]: "API key cannot be empty" }));
             return;
         }
         setTestStatus((prev) => ({ ...prev, [keyId]: "testing" }));
+        setTestMessage((prev) => {
+            const next = { ...prev };
+            delete next[keyId];
+            return next;
+        });
         try {
             const res = await testApiKey(provider.name, keyObj.key, provider.defaultModel);
             setTestStatus((prev) => ({ ...prev, [keyId]: res.ok ? "success" : "error" }));
+            setTestMessage((prev) => ({ ...prev, [keyId]: res.message }));
             if (res.ok && provider.name === "Gemini") {
                 void loadLiveGeminiModels(keyObj.key, true);
             }
-        } catch {
+        } catch (err) {
             setTestStatus((prev) => ({ ...prev, [keyId]: "error" }));
+            setTestMessage((prev) => ({
+                ...prev,
+                [keyId]: err instanceof Error ? err.message : "Key failed validation",
+            }));
         }
     };
 
@@ -213,6 +249,11 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
                         </option>
                     ))}
                 </select>
+                {provider.name === "Gemini" && modelsFetchError && (
+                    <p className="mt-1 text-[11px] text-amber-400">
+                        Live model fetch failed ({modelsFetchError}) — showing fallback list.
+                    </p>
+                )}
             </div>
 
             {/* Keys */}
@@ -338,8 +379,8 @@ export function ProviderKeysPanel({ provider, onChange }: ProviderKeysPanelProps
                                 </div>
 
                                 {(status === "success" || status === "error") && (
-                                    <p className={`mt-1.5 text-xs ${status === "success" ? "text-emerald-400" : "text-rose-400"}`}>
-                                        {status === "success" ? "Key looks valid" : "Key failed validation"}
+                                    <p className={`mt-1.5 text-xs break-words ${status === "success" ? "text-emerald-400" : "text-rose-400"}`}>
+                                        {testMessage[key.id] || (status === "success" ? "Key looks valid" : "Key failed validation")}
                                     </p>
                                 )}
                             </div>

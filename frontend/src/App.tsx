@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import ActionPanel from "@/components/generator/ActionPanel";
 import Navbar from "@/components/navbar/Navbar";
 import HomeNavbar from "@/components/navbar/HomeNavbar";
@@ -31,9 +31,16 @@ function PageFallback({ pathname }: { pathname: string }) {
 
 function AppLayout() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const isHome = pathname === "/";
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isGenerator = pathname === "/generator";
+  const [hasVisitedGenerator, setHasVisitedGenerator] = useState(isGenerator);
+
+  useEffect(() => {
+    if (isGenerator && !hasVisitedGenerator) {
+      setHasVisitedGenerator(true);
+    }
+  }, [isGenerator, hasVisitedGenerator]);
 
   if (isAdminRoute) {
     return (
@@ -61,10 +68,17 @@ function AppLayout() {
         <main className="relative flex-1 min-w-0 flex flex-col h-full overflow-y-auto overflow-x-hidden">
           {!isHome && <AmbientGlows />}
           <div className="relative z-10 flex flex-1 min-h-0 flex-col">
+          {hasVisitedGenerator && (
+            <div className={isGenerator ? "flex flex-1 min-h-0 flex-col" : "hidden"}>
+              <Suspense fallback={<PageFallback pathname="/generator" />}>
+                <GeneratorPage isActive={isGenerator} />
+              </Suspense>
+            </div>
+          )}
           <Suspense fallback={<PageFallback pathname={pathname} />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/generator" element={<GeneratorPage />} />
+              <Route path="/generator" element={null} />
               <Route path="/generator/api" element={<ApiKeysPage />} />
               <Route path="/generator/api/:providerId" element={<ApiKeysPage />} />
               <Route path="/folder" element={<AlbumsPage />} />

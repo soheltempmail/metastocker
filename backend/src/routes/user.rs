@@ -1,3 +1,4 @@
+// User API routes. Profile, tier limits, token quota, API keys, and account state.
 use crate::auth::{get_claims, to_ms};
 use crate::jwt::AuthClaims;
 use crate::rate_limit;
@@ -17,6 +18,7 @@ use axum::http::{HeaderMap, Method};
 use serde_json::{Value, json as j};
 use std::collections::HashMap;
 
+// GET /api/user/profile: account info for the signed-in user.
 pub async fn profile(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::GET {
         return method_not_allowed("GET");
@@ -63,6 +65,7 @@ pub async fn profile(method: Method, headers: HeaderMap) -> Resp {
     )
 }
 
+// GET /api/user/tier-limits: plan limits for the user's tier.
 pub async fn tier_limits(
     method: Method,
     Query(query): Query<HashMap<String, String>>,
@@ -93,6 +96,7 @@ pub async fn tier_limits(
     )
 }
 
+// GET /api/user/token-quota: read today's quota from the cookie.
 pub async fn token_quota(method: Method, headers: HeaderMap) -> Resp {
     if method != Method::GET {
         return method_not_allowed("GET");
@@ -135,6 +139,7 @@ pub async fn token_quota(method: Method, headers: HeaderMap) -> Resp {
     )
 }
 
+// POST /api/user/token-quota/consume: use one token.
 pub async fn token_quota_consume(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     if method != Method::POST {
         return method_not_allowed("POST");
@@ -217,10 +222,12 @@ struct Incoming {
     gmail: Option<String>,
 }
 
+// API key helpers: dedupe key, format rows, and check limits.
 fn normalize_pair(provider: &str, key: &str) -> String {
     format!("{}::{}", provider.trim().to_lowercase(), key.trim())
 }
 
+// Shape one api_keys row for the client.
 fn format_api_key_row(row: &Value) -> Value {
     j!({
         "id": js_str(field(row, "id")),
@@ -234,6 +241,7 @@ fn format_api_key_row(row: &Value) -> Value {
 
 const API_KEY_SELECT: &str = "select=id,provider,key,gmail,created_at,updated_at";
 
+// Max keys allowed per provider for each tier.
 fn max_keys_for_tier(tier: &str) -> usize {
     if normalize_tier(Some(tier)) == "pro" {
         25
@@ -246,6 +254,7 @@ const MAX_PROVIDER_LEN: usize = 100;
 const MAX_KEY_LEN: usize = 4096;
 const MAX_GMAIL_LEN: usize = 254;
 
+// 400 response when the key limit is reached.
 fn key_limit_error(tier: &str) -> Resp {
     error(
         400,
@@ -256,6 +265,7 @@ fn key_limit_error(tier: &str) -> Resp {
     )
 }
 
+// Find the user id and tier behind the token claims.
 async fn resolve_account(claims: &AuthClaims) -> Option<(String, String)> {
     let tier_of = |row: &Value| {
         let t = js_str(field(row, "tier"));
@@ -327,6 +337,7 @@ async fn blocked_account_response(claims: &AuthClaims) -> Option<Resp> {
     Some(error(403, &reason))
 }
 
+// GET/PUT /api/user/api-keys: list or sync provider keys.
 pub async fn api_keys(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
     let Some(claims) = get_claims(&headers) else {
         return error(401, "Unauthorized");
@@ -360,6 +371,13 @@ pub async fn api_keys(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
         };
 
         let body = body_json(&body);
+        let mode = body
+            .get("mode")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_lowercase())
+            .unwrap_or_else(|| "sync".to_string());
+        let replace_mode = mode == "replace";
+
         let incoming_raw = body
             .get("keys")
             .and_then(|v| v.as_array())
@@ -410,6 +428,11 @@ pub async fn api_keys(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
             }
         }
 
+        let max_keys = max_keys_for_tier(&tier);
+        if replace_mode && incoming_order.len() > max_keys {
+            return key_limit_error(&tier);
+        }
+
         let existing_query = format!(
             "{API_KEY_SELECT}&user_id=eq.{}&order=created_at.asc",
             supabase::encode(&user_id)
@@ -434,18 +457,49 @@ pub async fn api_keys(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
 
         let now = supabase::now_iso();
         let mut to_insert: Vec<Value> = Vec::new();
-        let mut to_update: Vec<(String, String)> = Vec::new();
+        let mut to_update: Vec<(String, Option<String>)> = Vec::new();
+        let mut to_delete_ids: Vec<String> = Vec::new();
         let mut pulled = 0usize;
 
-        for pair in &existing_order {
-            let row = &existing_by_pair[pair];
-            match incoming_map.get(pair) {
-                None => pulled += 1,
-                Some(local) => {
-                    if let Some(gmail) = &local.gmail {
+        if replace_mode {
+            let mut kept_pairs = std::collections::HashSet::new();
+            for row in &existing_rows {
+                let pair = normalize_pair(
+                    &js_str(field(row, "provider")),
+                    &js_str(field(row, "key")),
+                );
+                let id = js_str(field(row, "id"));
+                match incoming_map.get(&pair) {
+                    None => {
+                        if !id.is_empty() {
+                            to_delete_ids.push(id);
+                        }
+                    }
+                    Some(local) => {
+                        if !kept_pairs.insert(pair) {
+                            if !id.is_empty() {
+                                to_delete_ids.push(id);
+                            }
+                            continue;
+                        }
                         let row_gmail = nullable_str(field(row, "gmail"));
-                        if Some(gmail.clone()) != row_gmail {
-                            to_update.push((js_str(field(row, "id")), gmail.clone()));
+                        if local.gmail != row_gmail {
+                            to_update.push((id, local.gmail.clone()));
+                        }
+                    }
+                }
+            }
+        } else {
+            for pair in &existing_order {
+                let row = &existing_by_pair[pair];
+                match incoming_map.get(pair) {
+                    None => pulled += 1,
+                    Some(local) => {
+                        if let Some(gmail) = &local.gmail {
+                            let row_gmail = nullable_str(field(row, "gmail"));
+                            if Some(gmail.clone()) != row_gmail {
+                                to_update.push((js_str(field(row, "id")), Some(gmail.clone())));
+                            }
                         }
                     }
                 }
@@ -467,11 +521,27 @@ pub async fn api_keys(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
             }
         }
 
-        if !to_insert.is_empty() {
-            let max_keys = max_keys_for_tier(&tier);
-            if existing_rows.len() + to_insert.len() > max_keys {
-                return key_limit_error(&tier);
+        if !replace_mode && !to_insert.is_empty() && existing_rows.len() + to_insert.len() > max_keys {
+            return key_limit_error(&tier);
+        }
+
+        if !to_delete_ids.is_empty() {
+            let ids_csv = to_delete_ids
+                .iter()
+                .map(|id| supabase::encode(id))
+                .collect::<Vec<_>>()
+                .join(",");
+            let delete_query = format!(
+                "user_id=eq.{}&id=in.({})",
+                supabase::encode(&user_id),
+                ids_csv
+            );
+            if let Err(err) = supabase::delete("api_keys", &delete_query).await {
+                return error(500, &format!("Database error: {}", err.message));
             }
+        }
+
+        if !to_insert.is_empty() {
             if let Err(err) = supabase::insert("api_keys", Value::Array(to_insert.clone()), false).await {
                 return error(500, &format!("Database error: {}", err.message));
             }
@@ -503,6 +573,7 @@ pub async fn api_keys(method: Method, headers: HeaderMap, body: Bytes) -> Resp {
             &j!({
                 "keys": final_rows.iter().map(format_api_key_row).collect::<Vec<_>>(),
                 "uploaded": to_insert.len(),
+                "deleted": to_delete_ids.len(),
                 "pulled": pulled,
                 "updated": to_update.len(),
                 "syncedAt": chrono::Utc::now().timestamp_millis(),

@@ -121,14 +121,14 @@ export default function CSVExportMenu({
                 <span>{isExporting ? `${progress}%` : "Export"}</span>
                 <ChevronDown
                     size={13}
-                    className={`opacity-80 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                    className={`opacity-80 transition-transform duration-200 ${isOpen ? "" : "rotate-180"}`}
                 />
             </button>
 
             {isOpen && !isDisabled && (
                 <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-                    <div className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/10 bg-gray-900/95 p-2.5 text-slate-100 shadow-2xl backdrop-blur-xl">
+                    <div className="absolute right-0 bottom-full z-50 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/10 bg-gray-900/95 p-2.5 text-slate-100 shadow-2xl backdrop-blur-xl">
                         <div className="flex items-center gap-2 border-b border-white/10 px-1.5 pb-2.5">
                             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
                                 <FileSpreadsheet size={15} />

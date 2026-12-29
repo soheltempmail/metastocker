@@ -107,8 +107,11 @@ export interface GeneratorSettings {
     useMultiFrames: boolean;
     use4FrameGrid: boolean;
     singleWordKeywords: boolean;
+    titleMin?: number;
     titleLimit: number;
+    descriptionMin?: number;
     descriptionLimit: number;
+    keywordsMin?: number;
     keywordsLimit: number;
 }
 
@@ -143,8 +146,11 @@ export interface GenerationOptions {
     use4FrameGrid?: boolean;
     singleWordKeywords?: boolean;
     filename?: string;
+    keywordsMin?: number;
     keywordsLimit?: number;
+    titleMin?: number;
     titleLimit?: number;
+    descriptionMin?: number;
     descriptionLimit?: number;
     imageMimeTypes?: string[];
     isTransparentPng?: boolean;

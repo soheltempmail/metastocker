@@ -1,3 +1,4 @@
+// Supabase REST (PostgREST) client. Sends requests with the service-role key.
 use reqwest::{Client, Method};
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -13,6 +14,7 @@ pub struct PgError {
 
 static CLIENT: OnceLock<Client> = OnceLock::new();
 
+// Reused HTTP client with a 25 second timeout.
 pub fn http() -> &'static Client {
     CLIENT.get_or_init(|| {
         Client::builder()
@@ -51,6 +53,7 @@ pub fn now_iso() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
+// Turn an error response into a PostgREST error.
 fn parse_pg_error(status: u16, text: &str) -> PgError {
     let parsed: Option<Value> = serde_json::from_str(text).ok();
     let message = parsed
@@ -78,6 +81,7 @@ fn parse_pg_error(status: u16, text: &str) -> PgError {
     }
 }
 
+// URL and auth helpers for one table.
 fn url_for(table: &str) -> Option<String> {
     let (base, _) = config()?;
     Some(format!("{base}/rest/v1/{table}"))
@@ -93,6 +97,7 @@ fn apply_auth(req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
     }
 }
 
+// Core request: send one request and return the status and text.
 async fn run(method: Method, table: &str, query: &str, body: Option<Value>, prefer: Option<&str>) -> Result<(u16, String), PgError> {
     let base = url_for(table).ok_or(PgError {
         status: 503,
@@ -126,6 +131,7 @@ async fn run(method: Method, table: &str, query: &str, body: Option<Value>, pref
     Ok((status, text))
 }
 
+// Read, count, write, and delete helpers.
 /// GET rows from a table; `query` is the raw PostgREST query string.
 pub async fn get(table: &str, query: &str) -> Result<Vec<Value>, String> {
     let (_, text) = run(Method::GET, table, query, None, None)
@@ -164,6 +170,7 @@ pub async fn count(table: &str, query: &str) -> Result<i64, String> {
     Ok(total.unwrap_or(0))
 }
 
+// Insert rows; optionally return them.
 pub async fn insert(table: &str, rows: Value, returning: bool) -> Result<Vec<Value>, PgError> {
     let prefer = if returning {
         "return=representation"
@@ -183,6 +190,7 @@ pub async fn insert(table: &str, rows: Value, returning: bool) -> Result<Vec<Val
     })
 }
 
+// Patch rows that match the query.
 pub async fn update(table: &str, query: &str, patch: Value) -> Result<Vec<Value>, PgError> {
     let (_, text) = run(
         Method::PATCH,
@@ -224,6 +232,7 @@ pub async fn upsert(table: &str, on_conflict: &str, row: Value) -> Result<Option
     Ok(rows.into_iter().next())
 }
 
+// Delete rows that match the query.
 pub async fn delete(table: &str, query: &str) -> Result<(), PgError> {
     run(Method::DELETE, table, query, None, Some("return=minimal")).await?;
     Ok(())
