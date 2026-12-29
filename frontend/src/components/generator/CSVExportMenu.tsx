@@ -188,14 +188,14 @@ export default function CSVExportMenu({
     return (
         <div
             ref={containerRef}
-            className={`relative shrink-0 ${isOpen ? "block w-full" : "inline-block"} ${className}`}
+            className={`relative shrink-0 inline-block ${className}`}
         >
             <button
                 type="button"
                 disabled={isDisabled || isExporting}
                 onClick={() => setMenuOpen(!isOpen)}
                 title={fileCount === 0 ? "Upload files to enable export" : "Export metadata and originals"}
-                className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-gradient-to-r from-amber-500/20 via-amber-400/10 to-amber-500/20 hover:border-amber-300/60 hover:from-amber-500/30 hover:to-amber-400/30 px-3 text-xs font-bold text-amber-200 hover:text-amber-100 shadow-md shadow-amber-500/20 hover:shadow-amber-400/30 backdrop-blur-md transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${isOpen ? "w-full" : ""}`}
+                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-gradient-to-r from-amber-500/20 via-amber-400/10 to-amber-500/20 hover:border-amber-300/60 hover:from-amber-500/30 hover:to-amber-400/30 px-3 text-xs font-bold text-amber-200 hover:text-amber-100 shadow-md shadow-amber-500/20 hover:shadow-amber-400/30 backdrop-blur-md transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
             >
                 {isExporting ? (
                     <LoaderCircle size={15} className="animate-spin text-amber-400" />
@@ -212,7 +212,7 @@ export default function CSVExportMenu({
             </button>
 
             {isOpen && !isDisabled && (
-                <div className="absolute left-0 right-0 bottom-full z-50 mb-2 w-full rounded-2xl border border-amber-400/35 bg-[#14110b]/95 p-2.5 text-slate-100 shadow-2xl shadow-amber-950/30 backdrop-blur-xl">
+                <div className="absolute right-0 bottom-full z-50 mb-2 w-72 rounded-2xl border border-amber-400/35 bg-[#14110b]/95 p-2.5 text-slate-100 shadow-2xl shadow-amber-950/30 backdrop-blur-xl">
                         <div className="flex items-center gap-2 border-b border-amber-400/20 px-1.5 pb-2.5">
                             <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-500/15 text-amber-300">
                                 <FileSpreadsheet size={15} />

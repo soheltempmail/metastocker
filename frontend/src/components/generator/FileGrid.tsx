@@ -131,16 +131,16 @@ export function FileGrid({
     return (
         <div className="card-modern flex-[4] overflow-hidden relative">
             {topLeftControls && (
-                <div className="absolute top-3 left-3 z-20">
+                <div className="absolute top-3 left-3 z-40">
                     {topLeftControls}
                 </div>
             )}
             {topRightControls && (
-                <div className="absolute top-3 right-3 z-20">
+                <div className="absolute top-3 right-3 z-40">
                     {topRightControls}
                 </div>
             )}
-            <div className={`h-full overflow-y-auto p-3 ${topLeftControls || topRightControls ? 'pt-16' : 'pt-3'} pb-4`}>
+            <div className={`relative z-0 h-full overflow-y-auto p-3 ${topLeftControls || topRightControls ? 'pt-16' : 'pt-3'} pb-20`}>
                 {files.length === 0 ? (
                     <div className="h-full min-h-[220px] flex flex-col items-center justify-center p-8 text-center text-gray-400">
                         <p className="text-sm font-medium text-gray-300">No images match this filter.</p>
@@ -161,9 +161,9 @@ export function FileGrid({
                                 key={file.id}
                                 className={`group relative cursor-pointer transition-all hover:scale-105 rounded-lg overflow-hidden aspect-square bg-gray-900/40 border flex items-center justify-center ${
                                     selectedFileId === file.id
-                                        ? 'ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/25 border-emerald-400'
+                                        ? 'ring-2 ring-amber-400 shadow-lg shadow-amber-500/25 border-amber-400'
                                         : isComplete
-                                            ? 'border-emerald-500/30 hover:border-emerald-500/70'
+                                            ? 'border-amber-500/30 hover:border-amber-500/70'
                                             : status === 'partial'
                                                 ? 'border-rose-500/30 hover:border-rose-500/70'
                                                 : 'border-white/10 hover:border-white/30'
@@ -257,16 +257,16 @@ export function FileGrid({
                                         disabled={apiKeyCount === 0}
                                         title={apiKeyCount === 0 ? "Add an API key before generating" : isComplete ? "Regenerate metadata for this file" : "Generate metadata for this file"}
                                         aria-label={apiKeyCount === 0 ? "Add an API key before generating" : isComplete ? "Regenerate metadata for this file" : "Generate metadata for this file"}
-                                        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex max-w-[92%] items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold leading-none text-white bg-slate-900/90 backdrop-blur-md border border-white/15 shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 hover:bg-emerald-400 hover:border-emerald-300 hover:text-slate-950 hover:font-bold disabled:cursor-not-allowed disabled:opacity-60"
+                                        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex max-w-[92%] items-center justify-center gap-1 px-1.5 py-1 rounded-md text-[10px] font-semibold leading-none text-white bg-slate-900/90 backdrop-blur-md border border-white/15 shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 hover:bg-emerald-400 hover:border-emerald-300 hover:text-slate-950 hover:font-bold disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         {isComplete ? (
                                             <>
-                                                <RefreshCw size={12} className="shrink-0" />
+                                                <RefreshCw size={10} className="shrink-0" />
                                                 <span className="truncate">Regenerate</span>
                                             </>
                                         ) : (
                                             <>
-                                                <Sparkles size={12} className="shrink-0" />
+                                                <Sparkles size={10} className="shrink-0" />
                                                 <span className="truncate">Generate</span>
                                             </>
                                         )}

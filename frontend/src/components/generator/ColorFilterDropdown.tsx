@@ -50,15 +50,15 @@ export function ColorFilterDropdown({
         <div className="relative" ref={dropdownRef}>
             <button
                 onClick={() => setDropdownOpen((o) => !o)}
-                className={`h-10 px-3 bg-slate-900/70 hover:bg-slate-900/95 text-white backdrop-blur-md border rounded-xl shadow-lg hover:shadow-xl transition-all hover:scale-105 flex items-center gap-2 ${
+                className={`h-10 px-3 bg-slate-800/85 hover:bg-slate-800 text-white backdrop-blur-md border rounded-xl shadow-lg hover:shadow-xl transition-all hover:scale-105 flex items-center gap-2 ${
                     value !== "all"
                         ? "border-emerald-400/50 opacity-100 ring-1 ring-emerald-400/30"
-                        : "border-white/15 hover:border-white/30 opacity-75 hover:opacity-100"
+                        : "border-white/25 hover:border-white/40 opacity-90 hover:opacity-100"
                 }`}
-                title={`Color Filter: ${currentOption.label}. Click to change.`}
+                title={`Filter: ${currentOption.label}. Click to change.`}
             >
                 <Filter size={16} className={value !== "all" ? "text-emerald-400" : "text-gray-300"} />
-                <span className="text-xs font-medium hidden sm:inline">Color Filter</span>
+                <span className="text-xs font-medium hidden sm:inline">Filter</span>
                 {value !== "all" ? (
                     <span
                         className={`w-2.5 h-2.5 rounded-full shrink-0 ${
@@ -71,9 +71,9 @@ export function ColorFilterDropdown({
             </button>
 
             {dropdownOpen && (
-                <div className={`absolute ${dropdownPosition === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'} right-0 w-52 bg-slate-900/95 backdrop-blur-xl border border-white/20 rounded-xl shadow-2xl py-1.5 overflow-hidden z-40 animate-scaleIn`}>
+                <div className={`absolute ${dropdownPosition === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'} right-0 w-52 bg-slate-800/95 backdrop-blur-xl border border-white/25 rounded-xl shadow-2xl py-1.5 overflow-hidden z-40 animate-scaleIn`}>
                     <div className="px-3.5 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-white/10">
-                        Color Filter
+                        Filter
                     </div>
                     {options.map((opt) => (
                         <button

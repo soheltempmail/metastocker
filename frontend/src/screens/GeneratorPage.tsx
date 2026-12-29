@@ -25,7 +25,7 @@ import {
     isGhostscriptLoaded,
     loadGhostscript,
 } from "@/lib/media";
-import { buildExifCacheKey, readExifFromJpeg } from "@/lib/metadata/exif";
+import { buildExifCacheKey, readExif } from "@/lib/metadata/exif";
 import { albumRepository, exifCacheRepository, fileRepository, opfs, settingsRepository } from "@/lib/storage";
 import UploadProgressModal, {
     type UploadProgressState,
@@ -125,7 +125,6 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
     const [colorFilter, setColorFilter] = useState<ColorFilter>("all");
     const [isDragging, setIsDragging] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
     const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
 
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -554,8 +553,8 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
                             keywords = cached.keywords;
                             result.fromCache = true;
                         } else {
-                            const buffer = await file.arrayBuffer();
-                            const exif = readExifFromJpeg(buffer);
+                            // Reads the EXIF block locally with piexifjs.
+                            const exif = await readExif(file);
                             title = exif.title;
                             description = exif.description;
                             keywords = exif.keywords;
@@ -1090,6 +1089,15 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
         });
     }, [colorFilter, files, settings]);
 
+    const generateButtonLabel =
+        colorFilter === "partial"
+            ? "Generate Red"
+            : colorFilter === "empty"
+                ? "Generate Empty"
+                : colorFilter === "complete"
+                    ? "Regenerate Green All"
+                    : "Generate All";
+
     const gridSizeControl = (
         <GridSizeDropdown value={gridSize} onChange={setGridSize} dropdownPosition="bottom" />
     );
@@ -1141,7 +1149,7 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
                     apiKeyCount={providerStats.totalKeys}
                     providerCount={providerStats.totalProviders}
                     className="hidden md:block"
-                    style={{ width: 260 }}
+                    style={{ width: 216 }}
                 />
 
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -1179,7 +1187,7 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
                     )}
 
                     <div className="flex min-h-0 flex-1 gap-2">
-                        <div className="flex min-w-0 flex-[4] flex-col gap-2">
+                        <div className="relative flex min-w-0 flex-[4] flex-col gap-2">
                             <ProcessingStatus
                                 progress={generationProgress}
                                 statusMessage={statusMessage}
@@ -1230,6 +1238,39 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
                                     topRightControls={gridFilterControls}
                                 />
                             )}
+                            {/* Floating Bottom Action Bar: Generate All & Export */}
+                            <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-40">
+                                <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-white/15 bg-slate-950/75 p-1.5 backdrop-blur-xl shadow-2xl shadow-black/50">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsConfirmOpen(true)}
+                                        disabled={visibleFiles.length === 0 || providerStats.totalKeys === 0}
+                                        className="h-10 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-5 text-xs sm:text-sm font-extrabold text-slate-950 shadow-md shadow-emerald-500/25 border border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-60 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-1.5 whitespace-nowrap"
+                                        title={
+                                            visibleFiles.length === 0
+                                                ? colorFilter === "all"
+                                                    ? "Upload files before generating"
+                                                    : "No files match the active filter"
+                                                : providerStats.totalKeys === 0
+                                                    ? "Add at least one API key to generate"
+                                                    : `Generate metadata for ${visibleFiles.length} ${visibleFiles.length === 1 ? "file" : "files"}`
+                                        }
+                                    >
+                                        {colorFilter === "complete" ? (
+                                            <RotateCw className="w-4 h-4" />
+                                        ) : (
+                                            <Sparkles className="w-4 h-4" />
+                                        )}
+                                        <span>{generateButtonLabel}</span>
+                                    </button>
+                                    <CSVExportMenu
+                                        albumName={albumName}
+                                        files={files}
+                                        settings={settings}
+                                        onToast={addToast}
+                                    />
+                                </div>
+                            </div>
                         </div>
 
                         {/* Right Panel: Metadata Inspector (Always visible on desktop, responsive on smaller screens) */}
@@ -1240,29 +1281,6 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
                                 onMetadataChange={handleMetadataChange}
                                 settings={settings}
                                 className="w-full h-full"
-                                floatingActions={
-                                    <div className="flex items-center gap-2">
-                                        {!isExportMenuOpen && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsConfirmOpen(true)}
-                                                disabled={files.length === 0 || providerStats.totalKeys === 0}
-                                                className="flex-1 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 px-3 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-emerald-500/25 border border-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-60 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-1.5"
-                                                title={files.length === 0 ? "Upload files before generating" : providerStats.totalKeys === 0 ? "Add at least one API key to generate" : "Generate metadata for all files"}
-                                            >
-                                                <Sparkles className="w-3.5 h-3.5" />
-                                                <span>Generate All</span>
-                                            </button>
-                                        )}
-                                        <CSVExportMenu
-                                            albumName={albumName}
-                                            files={files}
-                                            settings={settings}
-                                            onToast={addToast}
-                                            onOpenChange={setIsExportMenuOpen}
-                                        />
-                                    </div>
-                                }
                             />
                         </div>
                     </div>
@@ -1291,11 +1309,11 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
 
             <ProcessingConfirmModal
                 isOpen={isConfirmOpen}
-                fileCount={files.length}
-                files={files}
+                fileCount={visibleFiles.length}
+                files={visibleFiles}
                 providerStats={providerStats}
                 onClose={() => setIsConfirmOpen(false)}
-                onConfirm={() => void runGeneration([...files])}
+                onConfirm={() => void runGeneration([...visibleFiles])}
             />
 
         </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image as ImageIcon, Video as VideoIcon, Check, Copy } from "lucide-react";
 import type { FileWithMetadata, GeneratorSettings } from "@/lib/types";
 import { getMetadataStatus } from "./FileGrid";
@@ -51,8 +51,35 @@ export function MetadataPanel({
                             className="max-h-40 max-w-full mx-auto rounded-lg shadow object-contain"
                         />
                     )}
-                    <div className="text-sm font-medium text-white text-center truncate px-1" title={selectedFile.originalName || selectedFile.fileName}>
-                        {selectedFile.originalName || selectedFile.fileName}
+                    <div className="flex items-center gap-2 px-1">
+                        {fileStatus && (
+                            <span
+                                title={
+                                    fileStatus === 'complete'
+                                        ? 'Complete'
+                                        : fileStatus === 'partial'
+                                            ? 'Partial'
+                                            : 'Empty'
+                                }
+                                aria-label={
+                                    fileStatus === 'complete'
+                                        ? 'Complete'
+                                        : fileStatus === 'partial'
+                                            ? 'Partial'
+                                            : 'Empty'
+                                }
+                                className={`w-3 h-3 rounded-full shrink-0 shadow-md ring-1 ring-black/60 ${
+                                    fileStatus === 'complete'
+                                        ? 'bg-emerald-400'
+                                        : fileStatus === 'partial'
+                                            ? 'bg-rose-500'
+                                            : 'bg-white'
+                                }`}
+                            />
+                        )}
+                        <div className="text-sm font-medium text-white truncate flex-1 text-center" title={selectedFile.originalName || selectedFile.fileName}>
+                            {selectedFile.originalName || selectedFile.fileName}
+                        </div>
                     </div>
                 </div>
             ) : (
@@ -72,24 +99,6 @@ export function MetadataPanel({
                 <div className="shrink-0 px-2.5 py-2 border-b border-white/[0.08] flex items-center justify-between bg-black/60 sticky top-0 z-10 backdrop-blur-sm">
                     <div className="flex items-center gap-1.5 flex-wrap">
                         <h3 className="text-base font-bold text-white">Metadata</h3>
-                        {fileStatus && (
-                            fileStatus === 'complete' ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                    <Check size={9} strokeWidth={3} />
-                                    <span>Complete</span>
-                                </span>
-                            ) : fileStatus === 'partial' ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
-                                    <span className="font-bold">!</span>
-                                    <span>Partial</span>
-                                </span>
-                            ) : (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-500/15 text-gray-400 border border-gray-500/30">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-                                    <span>Empty</span>
-                                </span>
-                            )
-                        )}
                         {selectedFile && (selectedFile.title?.trim() || selectedFile.description?.trim() || selectedFile.keywords?.trim()) && (
                             <button
                                 type="button"
@@ -141,8 +150,7 @@ export function MetadataPanel({
                         onCopy={() => selectedFile?.title && handleCopy("title", selectedFile.title)}
                         isCopied={copiedField === "title"}
                         placeholder={selectedFile ? "Enter title..." : "Title will appear here..."}
-                        rows={3}
-                        heightClass="h-[72px]"
+                        rows={2}
                         colorTheme="blue"
                         disabled={!selectedFile}
                     />
@@ -155,13 +163,12 @@ export function MetadataPanel({
                         onCopy={() => selectedFile?.description && handleCopy("description", selectedFile.description)}
                         isCopied={copiedField === "description"}
                         placeholder={selectedFile ? "Enter description..." : "Description will appear here..."}
-                        rows={4}
-                        heightClass="h-[96px]"
+                        rows={2}
                         colorTheme="emerald"
                         disabled={!selectedFile}
                     />
 
-                    <div className="rounded-xl border border-violet-400/25 bg-violet-950/15 p-2.5">
+                    <div>
                         <label className="block text-xs mb-1.5 flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <span className="inline-flex items-center gap-1.5 text-violet-200 font-semibold text-xs">
@@ -231,7 +238,6 @@ interface MetadataFieldProps {
 
 const THEMES = {
     blue: {
-        card: "rounded-xl border border-sky-400/25 bg-sky-950/15 p-2.5",
         dot: "bg-sky-400",
         bg: "bg-[#0b151e]",
         border: "border-sky-400/25",
@@ -242,7 +248,6 @@ const THEMES = {
         copyDone: "text-sky-300",
     },
     emerald: {
-        card: "rounded-xl border border-emerald-400/25 bg-emerald-950/15 p-2.5",
         dot: "bg-emerald-400",
         bg: "bg-[#0b1814]",
         border: "border-emerald-400/25",
@@ -253,7 +258,6 @@ const THEMES = {
         copyDone: "text-emerald-300",
     },
     purple: {
-        card: "rounded-xl border border-violet-400/25 bg-violet-950/15 p-2.5",
         dot: "bg-violet-400",
         bg: "bg-[#12111d]",
         border: "border-violet-400/25",
@@ -271,17 +275,27 @@ function MetadataField({
     charCount,
     onChange,
     placeholder,
-    rows = 3,
-    heightClass = "h-[72px]",
+    rows = 2,
+    heightClass = "",
     colorTheme = 'emerald',
     disabled = false,
     onCopy,
     isCopied = false,
 }: MetadataFieldProps) {
     const theme = THEMES[colorTheme] || THEMES.emerald;
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+    useEffect(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.style.height = "auto";
+        const minHeight = 52; // 2 lines
+        const maxHeight = 72; // 3 lines
+        el.style.height = `${Math.min(Math.max(el.scrollHeight, minHeight), maxHeight)}px`;
+    }, [value]);
 
     return (
-        <div className={theme.card}>
+        <div>
             <label className="block text-xs mb-1.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                     <span className={`inline-flex items-center gap-1.5 ${theme.label}`}>
@@ -314,16 +328,17 @@ function MetadataField({
                 </span>
             </label>
             <textarea
+                ref={textareaRef}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder}
                 rows={rows}
                 disabled={disabled}
-                className={`w-full ${heightClass} px-2.5 py-1.5 ${theme.bg} border ${theme.border} rounded-lg ${
+                className={`w-full min-h-[52px] max-h-[72px] ${heightClass} px-2.5 py-1.5 ${theme.bg} border ${theme.border} rounded-lg ${
                     disabled
                         ? "cursor-default text-slate-400 placeholder-slate-500"
                         : theme.focus + " text-slate-100 placeholder-slate-500"
-                } outline-none text-xs font-normal leading-relaxed resize-y overflow-y-auto custom-scrollbar transition-all`}
+                } outline-none text-xs font-normal leading-relaxed resize-none overflow-y-auto custom-scrollbar transition-all`}
             />
         </div>
     );

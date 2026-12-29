@@ -14,6 +14,11 @@ export function buildExifCacheKey(file: File): string {
     return `${file.name.toLowerCase()}|${file.size}|${file.lastModified}`;
 }
 
+/** Read EXIF from a file with the browser parser (piexifjs). */
+export async function readExif(file: Blob): Promise<JpegEmbedMetadata> {
+    return readExifFromJpeg(await file.arrayBuffer());
+}
+
 /** Read EXIF data from a JPEG/EXIF-enabled file/buffer.
  * Returns title, description, and keywords if present, otherwise defaults. */
 export function readExifFromJpeg(buffer: ArrayBuffer): JpegEmbedMetadata {

@@ -7,6 +7,7 @@ import {
     Activity,
 } from "lucide-react";
 import { isGhostscriptLoaded } from "@/lib/media";
+import { isExifEngineReady } from "@/lib/metadata/exif";
 import { useToast } from "@/lib/hooks/useToast";
 import { ToastContainer } from "@/components/Toast";
 import { ACTION_ITEMS, type ActionItem } from "./actionItems";
@@ -41,7 +42,7 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
     const { pathname } = useLocation();
     const { toasts, removeToast } = useToast();
 
-    // Dynamically track Ghostscript engine status
+    // All engines run in the browser, so readiness is a local check.
     const [gsLoaded, setGsLoaded] = useState(() => {
         try {
             return isGhostscriptLoaded();
@@ -55,11 +56,17 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
             try {
                 setGsLoaded(isGhostscriptLoaded());
             } catch {
-                // Ignore errors
+                // Ghostscript may not be loaded yet.
             }
         }, 2000);
         return () => clearInterval(timer);
     }, []);
+
+    // EXIF uses the local parser; the converter needs a canvas.
+    const [exifReady] = useState(() => isExifEngineReady());
+    const converterReady =
+        typeof document !== "undefined" && Boolean(document.createElement("canvas").getContext("2d"));
+    const gsReady = () => gsLoaded;
 
     // Cleanup timeout on unmount
     useEffect(() => {
@@ -131,8 +138,8 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
             className={`group/panel relative z-20 flex flex-col shrink-0 h-full min-h-full self-stretch p-1.5 rounded-2xl
-                bg-[#0c0c0e]/95 backdrop-blur-2xl
-                border border-white/[0.08]
+                bg-gradient-to-b from-[#1e293b]/95 via-[#172536]/95 to-[#16202e]/95 backdrop-blur-2xl
+                border border-emerald-400/25
                 shadow-[0_14px_45px_rgba(0,0,0,0.7)]
                 transition-all duration-300 ease-in-out overflow-hidden
                 ${isExpanded ? "w-24" : "w-12"}
@@ -289,43 +296,32 @@ export const ActionPanel = forwardRef<HTMLDivElement, ActionPanelProps>(function
                             <span className="truncate">Engine Status</span>
                         </div>
                         <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-1 text-[11px]" title="Reads embedded EXIF metadata from uploaded images">
-                                <span className="flex items-center gap-1 text-slate-300 font-medium truncate">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                                    EXIF
-                                </span>
-                                <span className="text-[10px] font-bold text-emerald-400 shrink-0">Ready</span>
+                            <div className="flex items-center gap-1.5 text-[11px]" title={`EXIF: reads embedded metadata from uploaded images (${exifReady ? "Ready" : "Standby"})`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${exifReady ? "bg-emerald-400" : "bg-slate-500"} shrink-0`} />
+                                <span className="text-slate-300 font-medium truncate">EXIF</span>
                             </div>
-                            <div className="flex items-center justify-between gap-1 text-[11px]" title="Client-side image conversion, compression, and resampling">
-                                <span className="flex items-center gap-1 text-slate-300 font-medium truncate">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                                    Converter
-                                </span>
-                                <span className="text-[10px] font-bold text-emerald-400 shrink-0">Ready</span>
+                            <div className="flex items-center gap-1.5 text-[11px]" title={`Converter: image conversion, compression, and resampling (${converterReady ? "Ready" : "Standby"})`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${converterReady ? "bg-emerald-400" : "bg-slate-500"} shrink-0`} />
+                                <span className="text-slate-300 font-medium truncate">Converter</span>
                             </div>
-                            <div className="flex items-center justify-between gap-1 text-[11px]" title="Rasterizes EPS/AI vectors. Loads on demand.">
-                                <span className="flex items-center gap-1 text-slate-300 font-medium truncate">
-                                    <span className={`w-1.5 h-1.5 rounded-full ${gsLoaded ? "bg-emerald-400" : "bg-slate-500"} shrink-0`} />
-                                    Ghostscript
-                                </span>
-                                <span className={`text-[10px] font-bold ${gsLoaded ? "text-emerald-400" : "text-slate-400"} shrink-0`}>
-                                    {gsLoaded ? "Ready" : "Standby"}
-                                </span>
+                            <div className="flex items-center gap-1.5 text-[11px]" title={`Ghostscript: rasterizes PDF/AI/EPS vectors (${gsReady() ? "Ready" : "Standby"})`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${gsReady() ? "bg-emerald-400" : "bg-slate-500"} shrink-0`} />
+                                <span className="text-slate-300 font-medium truncate">Ghostscript</span>
                             </div>
                         </div>
                     </div>
                 ) : (
                     <div
                         className="flex flex-col items-center justify-center gap-1.5 py-1.5"
-                        title={`Engine Status: EXIF (Ready), Converter (Ready), Ghostscript (${gsLoaded ? "Ready" : "Standby"})`}
+                        title={`Engine Status: EXIF (${exifReady ? "Ready" : "Standby"}), Converter (${converterReady ? "Ready" : "Standby"}), Ghostscript (${gsReady() ? "Ready" : "Standby"})`}
                     >
                         <Activity size={13} className="text-emerald-400 shrink-0" />
                         <div className="flex flex-col gap-1 items-center">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="EXIF: Ready" />
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Converter: Ready" />
+                            <span className={`w-1.5 h-1.5 rounded-full ${exifReady ? "bg-emerald-400" : "bg-slate-500"}`} title={`EXIF: ${exifReady ? "Ready" : "Standby"}`} />
+                            <span className={`w-1.5 h-1.5 rounded-full ${converterReady ? "bg-emerald-400" : "bg-slate-500"}`} title={`Converter: ${converterReady ? "Ready" : "Standby"}`} />
                             <span
-                                className={`w-1.5 h-1.5 rounded-full ${gsLoaded ? "bg-emerald-400" : "bg-slate-500"}`}
-                                title={`Ghostscript: ${gsLoaded ? "Ready" : "Standby"}`}
+                                className={`w-1.5 h-1.5 rounded-full ${gsReady() ? "bg-emerald-400" : "bg-slate-500"}`}
+                                title={`Ghostscript: ${gsReady() ? "Ready" : "Standby"}`}
                             />
                         </div>
                     </div>

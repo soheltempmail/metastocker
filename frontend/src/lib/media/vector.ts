@@ -446,10 +446,8 @@ export const rasterizeSvgToJpeg = async (source: Blob, maxWidth = 1024, quality 
     return rasterizeToJpeg(source, maxWidth, quality);
 };
 
-// Convert EPS/AI to a JPEG preview. Fast path: a raster preview embedded in the
-// file (some EPS/AI carry one) drawn to JPEG locally. Otherwise the PostScript/PDF
-// is rendered with WebAssembly Ghostscript. Both paths run entirely in the
-// browser, so the uploaded file is never sent to a server or cloud store.
+// Convert EPS/AI to a JPEG preview in the browser: a raster preview embedded in
+// the file when one exists, then WebAssembly Ghostscript.
 export const convertVectorToJpeg = async (file: File): Promise<Blob | null> => {
     try {
         const arrayBuffer = await file.arrayBuffer();

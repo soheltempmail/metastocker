@@ -24,8 +24,9 @@ This project is a **monorepo**: Next.js frontend + Rust backend, deployed as one
   set, for local dev with a separate backend.
 
 ## Client-side image processing
-SHA-256, perceptual hashing, Lanczos-3 downscaling and Ghostscript run in the browser from
-`frontend/src/lib/` (TypeScript / WASM). There is no server-side image engine.
+EXIF reading (piexifjs), image conversion/resizing (canvas) and vector rasterization
+(WASM Ghostscript) run in the browser from `frontend/src/lib/` (TypeScript / WASM).
+There is no server-side image engine. Files are never sent to the backend for these steps.
 
 ## Local Development
 - Env files live at the repo root: `.env.local` (and `.env.vercel`). Never commit them.
