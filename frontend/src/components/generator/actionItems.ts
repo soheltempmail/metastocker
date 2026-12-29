@@ -31,7 +31,7 @@ export const ACTION_ITEMS: ActionItem[] = [
     {
         id: "generator",
         label: "Metadata",
-        href: "/generator",
+        href: "/metadata",
         icon: Wand2,
         color: "text-emerald-400",
         hoverGlow: "group-hover:text-emerald-300",

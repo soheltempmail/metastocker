@@ -26,14 +26,15 @@ const nextConfig = {
     const KEYBRIDGE = "https://keybridge-alpha.vercel.app";
     return {
       beforeFiles: [
-        // Local dev only: proxy /api/* to a separately running Rust backend.
-        ...(RUST_API_URL
-          ? [{ source: "/api/:path*", destination: `${RUST_API_URL}/api/:path*` }]
-          : []),
         { source: "/keybridge", destination: `${KEYBRIDGE}/keybridge` },
         { source: "/keybridge/", destination: `${KEYBRIDGE}/keybridge/` },
         { source: "/keybridge/:path*", destination: `${KEYBRIDGE}/keybridge/:path*` },
       ],
+      // Local dev only: afterFiles runs after Next.js matches its own /api/auth/*
+      // routes and before the [...slug].tsx catch-all, proxying remaining /api/* to Rust.
+      afterFiles: RUST_API_URL
+        ? [{ source: "/api/:path*", destination: `${RUST_API_URL}/api/:path*` }]
+        : [],
     };
   },
   // Explicitly enable webpack mode

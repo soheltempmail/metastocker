@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import ActionPanel from "@/components/generator/ActionPanel";
 import Navbar from "@/components/navbar/Navbar";
 import HomeNavbar from "@/components/navbar/HomeNavbar";
@@ -29,11 +29,23 @@ function PageFallback({ pathname }: { pathname: string }) {
   return <RoutePageSkeleton pathname={pathname} />;
 }
 
+function RedirectWithSearch({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
+
+function LegacyApiRedirect() {
+  const { providerId } = useParams();
+  const { search } = useLocation();
+  const target = providerId ? `/metadata/api/${providerId}` : "/metadata/api";
+  return <Navigate to={`${target}${search}`} replace />;
+}
+
 function AppLayout() {
   const { pathname } = useLocation();
   const isHome = pathname === "/";
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isGenerator = pathname === "/generator";
+  const isGenerator = pathname === "/metadata";
   const [hasVisitedGenerator, setHasVisitedGenerator] = useState(isGenerator);
 
   useEffect(() => {
@@ -70,7 +82,7 @@ function AppLayout() {
           <div className="relative z-10 flex flex-1 min-h-0 flex-col">
           {hasVisitedGenerator && (
             <div className={isGenerator ? "flex flex-1 min-h-0 flex-col" : "hidden"}>
-              <Suspense fallback={<PageFallback pathname="/generator" />}>
+              <Suspense fallback={<PageFallback pathname="/metadata" />}>
                 <GeneratorPage isActive={isGenerator} />
               </Suspense>
             </div>
@@ -78,9 +90,12 @@ function AppLayout() {
           <Suspense fallback={<PageFallback pathname={pathname} />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/generator" element={null} />
-              <Route path="/generator/api" element={<ApiKeysPage />} />
-              <Route path="/generator/api/:providerId" element={<ApiKeysPage />} />
+              <Route path="/metadata" element={null} />
+              <Route path="/metadata/api" element={<ApiKeysPage />} />
+              <Route path="/metadata/api/:providerId" element={<ApiKeysPage />} />
+              <Route path="/generator" element={<RedirectWithSearch to="/metadata" />} />
+              <Route path="/generator/api" element={<LegacyApiRedirect />} />
+              <Route path="/generator/api/:providerId" element={<LegacyApiRedirect />} />
               <Route path="/folder" element={<AlbumsPage />} />
               <Route path="/albums" element={<Navigate to="/folder" replace />} />
               <Route path="/login" element={<LoginPage />} />

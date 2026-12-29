@@ -6,7 +6,7 @@ import "../globals.css";
 
 /** Public SPA routes served by the client app shell (not static pages). */
 const SPA_ROUTE_SEO: Record<string, { title: string; description: string }> = {
-  "/generator": {
+  "/metadata": {
     title: `Metadata Generator | ${SITE_NAME}`,
     description:
       "Generate AI stock titles, descriptions, and keywords for photos, EPS vectors, and videos, then export CSV for Adobe Stock, Shutterstock, and Freepik.",
@@ -33,7 +33,7 @@ function RouteSeo() {
   const path = router.asPath.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   const isPrivate =
     PRIVATE_ROUTES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ||
-    path.startsWith("/generator/api");
+    path.startsWith("/metadata/api") || path.startsWith("/generator/api");
 
   if (isPrivate) {
     return (

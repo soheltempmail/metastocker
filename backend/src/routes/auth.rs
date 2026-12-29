@@ -771,5 +771,5 @@ async fn google_callback_inner(
 
     // Never put the session token in the URL. Cookies carry the session;
     // the frontend reads the session cookie or calls /api/auth/me.
-    Ok(with_set_cookies(redirect("/generator"), cookies))
+    Ok(with_set_cookies(redirect("/metadata"), cookies))
 }

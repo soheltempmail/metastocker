@@ -98,7 +98,7 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <Link
-                            to="/generator"
+                            to="/metadata"
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-xs font-semibold text-slate-300 hover:text-white transition-colors"
                         >
                             <ArrowLeft className="w-3.5 h-3.5" />
@@ -194,7 +194,7 @@ export default function ProfilePage() {
                             Manage Subscription
                         </Link>
                         <Link
-                            to="/generator/api"
+                            to="/metadata/api"
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-400/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 font-semibold text-xs transition-colors"
                         >
                             <Key className="w-3.5 h-3.5 text-amber-400" />

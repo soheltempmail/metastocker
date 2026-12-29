@@ -61,7 +61,7 @@ function cleanCell(value: string | undefined): string {
 }
 
 /** Trim and truncate at a word boundary, matching the generator's length limits. */
-function applyLimit(value: string | undefined, limit?: number): string {
+export function applyLimit(value: string | undefined, limit?: number): string {
     const text = cleanCell(value);
     if (!limit || limit <= 0 || text.length <= limit) return text;
 

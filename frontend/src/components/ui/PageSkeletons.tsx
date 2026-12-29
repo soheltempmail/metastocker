@@ -231,8 +231,8 @@ export function AdminSkeleton() {
 
 export function RoutePageSkeleton({ pathname = "" }: { pathname?: string }) {
     if (pathname.startsWith("/admin")) return <AdminSkeleton />;
-    if (pathname.startsWith("/generator/api")) return <ApiKeysSkeleton />;
-    if (pathname === "/generator") return <GeneratorSkeleton />;
+    if (pathname.startsWith("/metadata/api") || pathname.startsWith("/generator/api")) return <ApiKeysSkeleton />;
+    if (pathname === "/metadata" || pathname === "/generator") return <GeneratorSkeleton />;
     if (pathname === "/folder" || pathname === "/albums") return <FolderPageSkeleton />;
     if (pathname === "/upscaler") return <UpscalerSkeleton />;
     if (pathname === "/login" || pathname === "/google-callback" || pathname === "/api/auth/callback/google") {

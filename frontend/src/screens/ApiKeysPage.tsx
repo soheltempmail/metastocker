@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, Key, Loader2, RefreshCw, Sparkles, ExternalLink } from "lucide-react";
 import { ProviderKeysPanel } from "@/components/generator/ProviderKeysPanel";
 import { ToastContainer } from "@/components/Toast";
@@ -97,7 +97,10 @@ function emptyProvider(name: string): ProviderSettings {
 
 export default function ApiKeysPage() {
     const { providerId } = useParams();
+    const location = useLocation();
     const navigate = useNavigate();
+    const returnTo =
+        (location.state as { returnTo?: string } | null)?.returnTo || "/metadata";
     const session = useSession();
     const { toasts, addToast, removeToast } = useToast();
 
@@ -165,7 +168,10 @@ export default function ApiKeysPage() {
 
     const handleSelectTab = (providerName: string) => {
         setActiveTab(providerName);
-        navigate(`/generator/api/${providerSlug(providerName)}`, { replace: true });
+        navigate(`/metadata/api/${providerSlug(providerName)}`, {
+            replace: true,
+            state: { returnTo },
+        });
     };
 
     const syncWithDatabase = useCallback(
@@ -307,7 +313,7 @@ export default function ApiKeysPage() {
             {/* Navigation back and stats */}
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <Link
-                    to="/generator"
+                    to={returnTo}
                     className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-400 transition-colors hover:bg-white/[0.05] hover:text-white"
                 >
                     <ArrowLeft className="h-3.5 w-3.5 text-emerald-400" />

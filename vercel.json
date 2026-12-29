@@ -77,6 +77,8 @@
     },
     "backend": {
       "root": "backend/",
+      "framework": "rust",
+      "entrypoint": "api/axum.rs",
       "functions": {
         "api/*.rs": {
           "maxDuration": 30
@@ -101,17 +103,21 @@
   },
   "rewrites": [
     {
+      "source": "/api/auth/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    },
+    {
       "source": "/api/(.*)",
       "destination": {
-        "service": "backend",
-        "path": "/api/axum"
+        "service": "backend"
       }
     },
     {
       "source": "/api",
       "destination": {
-        "service": "backend",
-        "path": "/api/axum"
+        "service": "backend"
       }
     },
     {

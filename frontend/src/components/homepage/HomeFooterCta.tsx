@@ -16,7 +16,7 @@ export default function HomeFooterCta() {
                 </p>
                 <AppLink
                     id="footer-launch-generator-btn"
-                    to="/generator"
+                    to="/metadata"
                     className="px-8 py-4 bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 rounded-xl font-extrabold text-sm shadow-xl shadow-emerald-500/25 hover:shadow-emerald-400/40 hover:scale-[1.02] active:scale-[0.98] border border-emerald-300/50 transition-all flex items-center gap-2.5 group"
                 >
                     <span>Open Metadata Workspace</span>

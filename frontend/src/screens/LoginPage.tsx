@@ -29,7 +29,7 @@ export default function LoginPage() {
     useEffect(() => {
         getSession().then((session) => {
             if (session && session.token) {
-                navigate("/generator", { replace: true });
+                navigate("/metadata", { replace: true });
             }
         });
     }, [navigate]);
@@ -147,7 +147,7 @@ export default function LoginPage() {
                     image: payload.image || undefined,
                 },
             });
-            navigate("/generator", { replace: true });
+            navigate("/metadata", { replace: true });
         } catch (err) {
             setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
         } finally {
@@ -160,7 +160,7 @@ export default function LoginPage() {
             <div className="w-full max-w-md card-modern p-6 sm:p-8">
                 <button
                     type="button"
-                    onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/generator"))}
+                    onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/metadata"))}
                     className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors"
                     title="Go back"
                 >
@@ -307,7 +307,7 @@ export default function LoginPage() {
                 </p>
 
                 <p className="mt-2 text-center text-xs">
-                    <Link to="/generator" className="text-slate-500 hover:text-slate-300">
+                    <Link to="/metadata" className="text-slate-500 hover:text-slate-300">
                         Continue without an account
                     </Link>
                 </p>

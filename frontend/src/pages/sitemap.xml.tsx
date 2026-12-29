@@ -8,7 +8,7 @@ import { SITE_URL } from "@/lib/config/site";
  */
 const SITEMAP_PAGES = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
-  { path: "/generator", changefreq: "weekly", priority: "0.9" },
+  { path: "/metadata", changefreq: "weekly", priority: "0.9" },
   { path: "/folder", changefreq: "monthly", priority: "0.6" },
   { path: "/about", changefreq: "monthly", priority: "0.8" },
   { path: "/site-identity", changefreq: "monthly", priority: "0.5" },

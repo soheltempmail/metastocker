@@ -37,7 +37,7 @@ export default function SupportPage() {
                 <Breadcrumbs items={[{ label: "Support" }]} />
                 <div className="flex items-center gap-3">
                     <Link
-                        to="/generator"
+                        to="/metadata"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-xs font-semibold text-slate-300 hover:text-white transition-colors"
                     >
                         <ArrowLeft className="w-3.5 h-3.5" />
@@ -177,7 +177,7 @@ export default function SupportPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Link
-                        to="/generator/api"
+                        to="/metadata/api"
                         className="rounded-2xl border border-amber-400/25 bg-[#17140e] p-4 hover:border-amber-400/45 transition-colors space-y-1.5"
                     >
                         <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
@@ -190,7 +190,7 @@ export default function SupportPage() {
                     </Link>
 
                     <Link
-                        to="/generator"
+                        to="/metadata"
                         className="rounded-2xl border border-emerald-400/25 bg-[#0b1814] p-4 hover:border-emerald-400/45 transition-colors space-y-1.5"
                     >
                         <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">

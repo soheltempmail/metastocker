@@ -98,7 +98,7 @@ export default function SubscriptionPage() {
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <Link
-                            to="/generator"
+                            to="/metadata"
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-xs font-semibold text-slate-300 hover:text-white transition-colors"
                         >
                             <ArrowLeft className="w-3.5 h-3.5" />

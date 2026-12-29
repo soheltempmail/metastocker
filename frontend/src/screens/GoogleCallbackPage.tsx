@@ -48,7 +48,7 @@ export default function GoogleCallbackPage() {
                                 image: data.image || undefined,
                             },
                         });
-                        navigate("/generator", { replace: true });
+                        navigate("/metadata", { replace: true });
                     } else {
                         setError(
                             (data && typeof data.error === "string" && data.error) ||

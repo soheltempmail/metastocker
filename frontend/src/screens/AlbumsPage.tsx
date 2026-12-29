@@ -162,7 +162,7 @@ export default function AlbumsPage() {
 
     const handleOpenAlbum = useCallback(
         (name: string) => {
-            navigate(`/generator?album=${encodeURIComponent(name)}`);
+            navigate(`/metadata?album=${encodeURIComponent(name)}`);
         },
         [navigate]
     );

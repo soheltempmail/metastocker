@@ -34,7 +34,7 @@ export default function HomeContent() {
                 <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
                     <span>© {new Date().getFullYear()} Meta Stocker (metastocker.online)</span>
                     <span className="text-slate-700 hidden sm:inline">·</span>
-                    <AppLink to="/generator" className="hover:text-emerald-300 transition-colors">
+                    <AppLink to="/metadata" className="hover:text-emerald-300 transition-colors">
                         Metadata
                     </AppLink>
                     <span className="text-slate-700">·</span>

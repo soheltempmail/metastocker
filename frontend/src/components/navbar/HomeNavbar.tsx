@@ -33,7 +33,7 @@ export default function HomeNavbar() {
           {/* Center: Metadata Navigation */}
           <nav className="flex items-center justify-center gap-1 sm:gap-2 shrink-0">
             <AppLink
-              to="/generator"
+              to="/metadata"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:bg-white/[0.05] hover:text-white border border-transparent transition-all"
             >
               <Sparkles className="w-3.5 h-3.5" />

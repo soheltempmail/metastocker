@@ -1132,7 +1132,12 @@ export default function GeneratorPage({ isActive = true }: GeneratorPageProps) {
                     settings={settings}
                     onAlbumNameChange={setAlbumName}
                     onSettingsChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
-                    onOpenApiKeys={() => navigate("/generator/api")}
+                    onOpenApiKeys={() => {
+                        const returnTo = albumName.trim()
+                            ? `/metadata?album=${encodeURIComponent(albumName.trim())}`
+                            : "/metadata";
+                        navigate("/metadata/api", { state: { returnTo } });
+                    }}
                     apiKeyCount={providerStats.totalKeys}
                     providerCount={providerStats.totalProviders}
                     className="hidden md:block"

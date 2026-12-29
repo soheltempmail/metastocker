@@ -18,6 +18,7 @@ import type {
 } from "@/lib/export";
 
 export type DirectImportModalState =
+    | { mode: "confirm"; folderName: string; fileCount: number }
     | { mode: "progress"; progress: DirectImportProgress }
     | { mode: "unsupported" }
     | { mode: "error"; message: string; folderName?: string };
@@ -25,6 +26,7 @@ export type DirectImportModalState =
 interface DirectImportModalProps {
     state: DirectImportModalState | null;
     onClose: () => void;
+    onConfirm?: () => void;
     onExportCsv?: () => void;
 }
 
@@ -46,6 +48,7 @@ function StatusIcon({ status }: { status: DirectImportItemStatus }) {
 export default function DirectImportModal({
     state,
     onClose,
+    onConfirm,
     onExportCsv,
 }: DirectImportModalProps) {
     const [filter, setFilter] = useState<ResultFilter>("all");
@@ -111,6 +114,8 @@ export default function DirectImportModal({
                         >
                             {state.mode === "error" || state.mode === "unsupported" ? (
                                 <AlertTriangle size={19} />
+                            ) : state.mode === "confirm" ? (
+                                <FolderOpen size={19} />
                             ) : isDone ? (
                                 <CheckCircle2 size={19} />
                             ) : state.progress.stage === "scanning" ? (
@@ -125,18 +130,20 @@ export default function DirectImportModal({
                                     ? "Browser Not Supported"
                                     : state.mode === "error"
                                       ? "Direct Import Failed"
-                                      : isDone
-                                        ? "Direct Import Complete"
-                                        : state.progress.stage === "scanning"
-                                          ? "Scanning Folder"
-                                          : "Importing Metadata"}
+                                      : state.mode === "confirm"
+                                        ? "Confirm Direct Import"
+                                        : isDone
+                                          ? "Direct Import Complete"
+                                          : state.progress.stage === "scanning"
+                                            ? "Scanning Folder"
+                                            : "Importing Metadata"}
                             </h2>
                             <p className="mt-0.5 truncate text-xs text-slate-400">
                                 {state.mode === "unsupported"
                                     ? "File System Access API is required for direct folder writing."
                                     : state.mode === "error"
                                       ? state.folderName || "Could not complete direct import."
-                                      : `Folder: ${state.progress.folderName}`}
+                                      : `Folder: ${state.mode === "confirm" ? state.folderName : state.progress.folderName}`}
                             </p>
                         </div>
                     </div>
@@ -155,6 +162,26 @@ export default function DirectImportModal({
 
                 {/* Body */}
                 <div className="relative space-y-4 p-5">
+                    {state.mode === "confirm" && (
+                        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+                            <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 p-3 text-amber-100">
+                                <p className="font-semibold">
+                                    Ready to embed metadata directly into files inside{" "}
+                                    <span className="font-mono text-amber-300">{state.folderName}</span>.
+                                </p>
+                                <p className="mt-1 text-[11px] text-amber-200/80">
+                                    Matching files from your {state.fileCount} album{" "}
+                                    {state.fileCount === 1 ? "item" : "items"} will be updated in place
+                                    with EXIF/XMP metadata (JPEG, PNG, and SVG).
+                                </p>
+                            </div>
+                            <p className="text-[11px] text-slate-400">
+                                Original image pixels are preserved losslessly. Files whose names
+                                don&apos;t match will not be modified.
+                            </p>
+                        </div>
+                    )}
+
                     {state.mode === "unsupported" && (
                         <div className="space-y-3 text-xs leading-relaxed text-slate-300">
                             <p>
@@ -323,27 +350,48 @@ export default function DirectImportModal({
 
                 {/* Footer */}
                 <div className="relative flex items-center justify-end gap-2 border-t border-white/10 p-4">
-                    {state.mode === "unsupported" && onExportCsv && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                onExportCsv();
-                                onClose();
-                            }}
-                            className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/10"
-                        >
-                            <FileSpreadsheet size={14} className="text-emerald-400" />
-                            <span>Export CSV Instead</span>
-                        </button>
+                    {state.mode === "confirm" ? (
+                        <>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onConfirm}
+                                className="rounded-xl border border-amber-400/40 bg-gradient-to-r from-amber-500/25 via-amber-400/20 to-amber-500/25 px-5 py-2 text-sm font-bold text-amber-100 shadow-lg shadow-amber-500/20 transition-all hover:from-amber-500/35 hover:to-amber-400/35 hover:border-amber-300/60"
+                            >
+                                Confirm &amp; Import
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            {state.mode === "unsupported" && onExportCsv && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onExportCsv();
+                                        onClose();
+                                    }}
+                                    className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/10"
+                                >
+                                    <FileSpreadsheet size={14} className="text-emerald-400" />
+                                    <span>Export CSV Instead</span>
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                disabled={isBusy}
+                                className="rounded-xl border border-emerald-300/40 bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 px-5 py-2 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 transition-all hover:scale-[1.02] hover:from-emerald-300 hover:to-teal-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+                            >
+                                {isBusy ? "Importing…" : "Done"}
+                            </button>
+                        </>
                     )}
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={isBusy}
-                        className="rounded-xl border border-emerald-300/40 bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 px-5 py-2 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 transition-all hover:scale-[1.02] hover:from-emerald-300 hover:to-teal-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
-                    >
-                        {isBusy ? "Importing…" : "Done"}
-                    </button>
                 </div>
             </div>
         </div>,
